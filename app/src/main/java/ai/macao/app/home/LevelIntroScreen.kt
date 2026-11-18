@@ -358,9 +358,9 @@ private fun AnimatedOwlMascot(
 private fun StatusPromptText(practiceState: SpeechPracticeState) {
     val promptText = when (practiceState) {
         SpeechPracticeState.IDLE -> "Tap the microphone to speak"
-        SpeechPracticeState.LISTENING -> "Listening... Say \"Konnichiwa\" 🎙️"
+        SpeechPracticeState.LISTENING -> "Listening to your pronunciation... 🎙️"
         SpeechPracticeState.PROCESSING -> "Analyzing pronunciation... ⚡"
-        SpeechPracticeState.CORRECT -> "Subarashii! Perfect pronunciation! 🎉"
+        SpeechPracticeState.CORRECT -> "Excellent! Perfect pronunciation! 🎉"
         SpeechPracticeState.INCORRECT -> "Almost! Tap to try again."
     }
 

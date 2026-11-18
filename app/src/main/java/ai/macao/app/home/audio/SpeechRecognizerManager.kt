@@ -1,5 +1,6 @@
 package ai.macao.app.home.audio
 
+import ai.macao.app.data.LanguageRegistry
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -190,23 +191,7 @@ class SpeechRecognizerManagerImpl(private val context: Context) : SpeechRecogniz
         currentOnError = onError
         isListeningActive = true
 
-        val normalizedLang = languageCode.lowercase().replace("_", "-")
-        val langPrefix = normalizedLang.split("-").firstOrNull() ?: normalizedLang
-
-        activeLanguageCode = when {
-            normalizedLang.startsWith("ja") || langPrefix == "ja" || langPrefix == "japanese" -> "ja-JP"
-            normalizedLang.startsWith("es") || langPrefix == "es" || langPrefix == "spanish" -> "es-ES"
-            normalizedLang.startsWith("fr") || langPrefix == "fr" || langPrefix == "french" -> "fr-FR"
-            normalizedLang.startsWith("de") || langPrefix == "de" || langPrefix == "german" -> "de-DE"
-            normalizedLang.startsWith("it") || langPrefix == "it" || langPrefix == "italian" -> "it-IT"
-            normalizedLang.startsWith("hi") || langPrefix == "hi" || langPrefix == "hindi" -> "hi-IN"
-            normalizedLang.startsWith("pt") || langPrefix == "pt" || langPrefix == "portuguese" -> "pt-BR"
-            normalizedLang.startsWith("ko") || langPrefix == "ko" || langPrefix == "korean" -> "ko-KR"
-            normalizedLang.startsWith("zh") || langPrefix == "zh" || langPrefix == "chinese" -> "zh-CN"
-            normalizedLang.startsWith("en") || langPrefix == "en" || langPrefix == "english" -> "en-US"
-            normalizedLang.contains("-") -> languageCode
-            else -> "en-US"
-        }
+        activeLanguageCode = LanguageRegistry.getAsrLocale(languageCode)
 
         mainHandler.post {
             startRecognitionSession()

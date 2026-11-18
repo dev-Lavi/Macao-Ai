@@ -1,5 +1,6 @@
 package ai.macao.app.home
 
+import ai.macao.app.data.LanguageRegistry
 import ai.macao.app.R
 import ai.macao.app.home.data.SampleStageData
 import ai.macao.app.home.data.StageModel
@@ -229,6 +230,8 @@ private fun HomeTopBar(
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 // Language badge
+                val langConfig = LanguageRegistry.getByCode(learningLang)
+                val displayLang = "${langConfig.flag} ${langConfig.name}"
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(20.dp))
@@ -236,7 +239,7 @@ private fun HomeTopBar(
                         .padding(horizontal = 10.dp, vertical = 4.dp),
                 ) {
                     Text(
-                        text       = learningLang,
+                        text       = displayLang,
                         fontFamily = HomeInterFont,
                         fontWeight = FontWeight.Medium,
                         fontSize   = 11.sp,

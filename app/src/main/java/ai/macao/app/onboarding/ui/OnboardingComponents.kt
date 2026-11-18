@@ -246,6 +246,7 @@ fun OptionPill(
 fun LanguageRow(
     flag: String,
     name: String,
+    subtext: String? = null,
     selected: Boolean = false,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -256,7 +257,7 @@ fun LanguageRow(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .height(56.dp)
+            .height(58.dp)
             .clip(RoundedCornerShape(28.dp))
             .background(bgColor)
             .clickable(onClick = onClick)
@@ -265,13 +266,23 @@ fun LanguageRow(
     ) {
         Text(text = flag, fontSize = 24.sp)
         Spacer(modifier = Modifier.width(14.dp))
-        Text(
-            text       = name,
-            fontFamily = OnboardingFontFamily,
-            fontWeight = FontWeight.SemiBold,
-            fontSize   = 15.sp,
-            color      = textColor,
-        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text       = name,
+                fontFamily = OnboardingFontFamily,
+                fontWeight = FontWeight.SemiBold,
+                fontSize   = 15.sp,
+                color      = textColor,
+            )
+            if (!subtext.isNullOrBlank() && subtext != name) {
+                Text(
+                    text       = subtext,
+                    fontSize   = 11.5.sp,
+                    fontWeight = FontWeight.Normal,
+                    color      = if (selected) Color.White.copy(alpha = 0.85f) else TextDark.copy(alpha = 0.55f),
+                )
+            }
+        }
     }
 }
 

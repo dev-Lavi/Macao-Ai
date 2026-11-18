@@ -130,6 +130,7 @@ fun ConversationScreen(
             isSaving = state.isSaving,
             levelUnlocked = state.levelUnlocked,
             unlockMessage = state.unlockMessage,
+            languageCode = state.languageCode,
             onFinish = onCancelClick
         )
         return
@@ -174,28 +175,49 @@ fun ConversationScreen(
 
                 Spacer(modifier = Modifier.width(16.dp))
 
-                // Progress Info
+                // Progress Info (Milestone Progression)
                 Column(modifier = Modifier.weight(1f)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "Owl Conversation",
-                            fontFamily = ClashGroteskFontFamily,
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = MindfulBrown
-                        )
-                        Text(
-                            text = "${state.turnNumber} / ${state.totalTurns}",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = OrangeAccent
-                        )
+                        Column {
+                            Text(
+                                text = "Owl Conversation",
+                                fontFamily = ClashGroteskFontFamily,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MindfulBrown
+                            )
+                            Text(
+                                text = "Topic: ${state.currentTopic.replace('_', ' ').replaceFirstChar { it.uppercase() }}",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = MindfulBrown60
+                            )
+                        }
+
+                        // Milestone / Turn badge
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(OrangeAccent.copy(alpha = 0.12f))
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "Turn ${state.turnNumber} • M${state.milestoneLevel}",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = OrangeAccent
+                            )
+                        }
                     }
                     Spacer(modifier = Modifier.height(6.dp))
-                    val progressFraction = state.turnNumber.toFloat() / state.totalTurns.coerceAtLeast(1)
+                    // Progress within 5-turn milestone segment
+                    val currentStepInMilestone = (5 - state.turnsUntilNextMilestone).coerceIn(0, 5)
+                    val progressFraction = currentStepInMilestone / 5f
                     LinearProgressIndicator(
                         progress = { progressFraction },
                         modifier = Modifier
@@ -205,6 +227,74 @@ fun ConversationScreen(
                         color = OrangeAccent,
                         trackColor = MindfulBrown10
                     )
+                }
+
+                Spacer(modifier = Modifier.width(12.dp))
+
+                // Options / Reset Menu Button
+                var showMenu by remember { mutableStateOf(false) }
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .shadow(2.dp, CircleShape)
+                        .clip(CircleShape)
+                        .background(Color.White)
+                        .border(1.dp, MindfulBrown10, CircleShape)
+                        .clickable { showMenu = true },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        painter = painterResource(id = R.drawable.threedots),
+                        contentDescription = "Options",
+                        tint = MindfulBrown,
+                        modifier = Modifier.size(18.dp)
+                    )
+
+                    DropdownMenu(
+                        expanded = showMenu,
+                        onDismissRequest = { showMenu = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("Restart / New Conversation") },
+                            onClick = {
+                                showMenu = false
+                                viewModel.resetConversation()
+                            }
+                        )
+                    }
+                }
+            }
+
+            // Resumed from Checkpoint Banner
+            if (state.isResume && state.turnNumber > 1) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp, vertical = 2.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Color(0xFFF7ECE4))
+                            .border(1.dp, MindfulBrown10, RoundedCornerShape(16.dp))
+                            .padding(horizontal = 12.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            painter = painterResource(id = R.drawable.streak),
+                            contentDescription = "Checkpoint",
+                            tint = OrangeAccent,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "Resumed at Turn ${state.turnNumber} (Saved Checkpoint)",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MindfulBrown
+                        )
+                    }
                 }
             }
 
@@ -332,6 +422,22 @@ fun ConversationScreen(
                     }
                 }
             }
+        }
+
+        // ── Milestone Celebration Dialog ─────────────────────────────────
+        if (state.isMilestoneCelebration) {
+            MilestoneCelebrationDialog(
+                milestoneLevel = (state.milestoneLevel - 1).coerceAtLeast(1),
+                bonusXp = state.milestoneBonusXp,
+                badge = state.milestoneBadge,
+                score = state.score,
+                languageCode = state.languageCode,
+                onKeepTalking = { viewModel.dismissMilestoneCelebration() },
+                onTakeABreak = {
+                    viewModel.dismissMilestoneCelebration()
+                    onCancelClick()
+                }
+            )
         }
     }
 }
@@ -691,8 +797,13 @@ private fun ConversationCompleteOverlay(
     isSaving: Boolean,
     levelUnlocked: Boolean,
     unlockMessage: String,
+    languageCode: String = "",
     onFinish: () -> Unit
 ) {
+    val celebratoryTitle = remember(languageCode) {
+        getCelebratoryPraise(languageCode)
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -712,7 +823,7 @@ private fun ConversationCompleteOverlay(
 
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
-                    text = "Yatta! 🎉",
+                    text = celebratoryTitle,
                     fontFamily = ClashGroteskFontFamily,
                     fontSize = 32.sp,
                     fontWeight = FontWeight.ExtraBold,
@@ -838,6 +949,177 @@ private fun ConversationCompleteOverlay(
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.sp
+                    )
+                }
+            }
+        }
+    }
+}
+
+// ─── Milestone Celebration Dialog ─────────────────────────────────────────────
+
+@Composable
+private fun MilestoneCelebrationDialog(
+    milestoneLevel: Int,
+    bonusXp: Int,
+    badge: String?,
+    score: Int,
+    languageCode: String = "",
+    onKeepTalking: () -> Unit,
+    onTakeABreak: () -> Unit
+) {
+    val celebratoryTitle = remember(languageCode) {
+        getCelebratoryPraise(languageCode)
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.65f))
+            .clickable(enabled = false) {},
+        contentAlignment = Alignment.Center
+    ) {
+        Card(
+            modifier = Modifier
+                .fillMaxWidth(0.90f)
+                .shadow(20.dp, RoundedCornerShape(32.dp)),
+            shape = RoundedCornerShape(32.dp),
+            colors = CardDefaults.cardColors(containerColor = Color.White)
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(26.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = celebratoryTitle,
+                    fontFamily = ClashGroteskFontFamily,
+                    fontSize = 32.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = OrangeAccent,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "Milestone $milestoneLevel Reached! Checkpoint Saved",
+                    fontFamily = ClashGroteskFontFamily,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MindfulBrown80,
+                    textAlign = TextAlign.Center
+                )
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                Image(
+                    painter = painterResource(id = R.drawable.owl_celebrate),
+                    contentDescription = "Celebrate Owl",
+                    modifier = Modifier.size(160.dp),
+                    contentScale = ContentScale.Fit
+                )
+
+                Spacer(modifier = Modifier.height(16.dp))
+
+                // Dual Stat Card (Matching completion metrics)
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .shadow(2.dp, RoundedCornerShape(20.dp)),
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFFFAFAFA))
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 16.dp, horizontal = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                text = "POINTS EARNED",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MindfulBrown60,
+                                letterSpacing = 1.sp
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "+$bonusXp XP",
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = OrangeAccent
+                            )
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .width(1.dp)
+                                .height(36.dp)
+                                .background(MindfulBrown10)
+                        )
+
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(
+                                text = "ACCURACY",
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MindfulBrown60,
+                                letterSpacing = 1.sp
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "$score%",
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Color(0xFF2A9D8F)
+                            )
+                        }
+                    }
+                }
+
+                if (!badge.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = "🏆 Badge: $badge",
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color(0xFFF4A261)
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(20.dp))
+
+                Button(
+                    onClick = onKeepTalking,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(54.dp)
+                        .shadow(4.dp, RoundedCornerShape(18.dp)),
+                    shape = RoundedCornerShape(18.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = OrangeAccent)
+                ) {
+                    Text(
+                        text = "CONTINUE PRACTICING 🚀",
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                        letterSpacing = 0.5.sp
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
+
+                TextButton(
+                    onClick = onTakeABreak,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "Finish & Save Checkpoint",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MindfulBrown60
                     )
                 }
             }

@@ -1,0 +1,10 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+  <!-- Train / Railway Locomotive Body -->
+  <path
+      android:fillColor="#4A3728"
+      android:pathData="M12,2c-4,0 -8,0.5 -8,4v9.5C4,17.43 5.57,19 7.5,19L6,20.5v0.5h12v-0.5L16.5,19c1.93,0 3.5,-1.57 3.5,-3.5V6c0,-3.5 -4,-4 -8,-4zm0,2c3.5,0 6,0.36 6,2H6c0,-1.64 2.5,-2 6,-2zm-5,8c-0.83,0 -1.5,-0.67 -1.5,-1.5S6.17,9 7,9s1.5,0.67 1.5,1.5S7.83,12 7,12zm5,-5H6V6h12v1h-6zm5,5c-0.83,0 -1.5,-0.67 -1.5,-1.5S16.17,9 17,9s1.5,0.67 1.5,1.5 -0.67,1.5 -1.5,1.5z"/>
+</vector>

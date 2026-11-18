@@ -17,8 +17,17 @@ interface MacaoApiService {
 
     @GET("users/analytics")
     suspend fun getAnalyticsSummary(
-        @Query("languageCode") languageCode: String? = null
+        @Query("languageCode") languageCode: String? = null,
+        @Query("tzOffset") tzOffset: Int? = null
     ): ApiResponse<AnalyticsResponse>
+
+    @GET("leaderboard")
+    suspend fun getLeaderboard(
+        @Query("timeframe") timeframe: String = "today",
+        @Query("languageCode") languageCode: String? = null,
+        @Query("tzOffset") tzOffset: Int? = null,
+        @Query("limit") limit: Int = 50
+    ): ApiResponse<LeaderboardResponse>
 
     @PATCH("users/me")
     suspend fun updateProfile(
@@ -81,7 +90,23 @@ interface MacaoApiService {
         @Body payload: Map<String, @JvmSuppressWildcards Any>
     ): ApiResponse<UnlockLevelResponse>
 
-    // Conversation endpoints
+    // Conversation & Checkpoint endpoints
+    @GET("conversation/checkpoint")
+    suspend fun getConversationCheckpoint(
+        @Query("languageCode") languageCode: String,
+        @Query("nativeLanguage") nativeLanguage: String = "en"
+    ): ApiResponse<ConversationCheckpointResponse>
+
+    @POST("conversation/turn")
+    suspend fun submitConversationTurn(
+        @Body request: ConversationTurnRequest
+    ): ApiResponse<ConversationTurnResponse>
+
+    @POST("conversation/reset")
+    suspend fun resetConversation(
+        @Body request: ResetConversationRequest
+    ): ApiResponse<ConversationCheckpointResponse>
+
     @POST("conversation/start")
     suspend fun startConversation(
         @Body request: StartConversationRequest
@@ -123,6 +148,17 @@ interface MacaoApiService {
         @Path("missionId") missionId: String,
         @Body request: SituationMissionCompleteRequest
     ): ApiResponse<SituationMissionCompleteResponse>
+
+    @GET("situations/missions/user/completed")
+    suspend fun getUserCompletedMissions(
+        @Query("languageCode") languageCode: String
+    ): ApiResponse<UserCompletedMissionsResponse>
+
+    @GET("situations/missions/{missionId}/status")
+    suspend fun getMissionStatus(
+        @Path("missionId") missionId: String,
+        @Query("languageCode") languageCode: String
+    ): ApiResponse<MissionStatusResponse>
 }
 
 // Data models representing backend response data structures
@@ -274,8 +310,46 @@ data class SituationMissionCompleteResponse(
     val missionId: String,
     val languageCode: String,
     val completed: Boolean,
+    val score: Int = 100,
+    val accuracy: Double = 100.0,
+    val stars: Int = 3,
+    val attemptsCount: Int = 1,
     val xpEarned: Int,
     val totalXp: Int,
     val streak: StreakResponse?,
     val unlockedNextLevel: Boolean
+)
+
+data class UserCompletedMissionsResponse(
+    val userId: String,
+    val languageCode: String,
+    val totalCompleted: Int,
+    val totalAvailable: Int,
+    val completionPercentage: Int,
+    val totalXpEarned: Int,
+    val completedMissions: List<CompletedMissionItem>
+)
+
+data class CompletedMissionItem(
+    val missionId: String,
+    val languageCode: String,
+    val completed: Boolean,
+    val score: Int = 100,
+    val bestScore: Int = 100,
+    val accuracy: Double = 100.0,
+    val stars: Int = 3,
+    val timeSpentSeconds: Int = 120,
+    val attemptsCount: Int = 1,
+    val completedAt: String? = null
+)
+
+data class MissionStatusResponse(
+    val missionId: String,
+    val languageCode: String,
+    val isCompleted: Boolean,
+    val bestScore: Int? = null,
+    val bestAccuracy: Double? = null,
+    val stars: Int = 0,
+    val attemptsCount: Int = 0,
+    val lastCompletedAt: String? = null
 )

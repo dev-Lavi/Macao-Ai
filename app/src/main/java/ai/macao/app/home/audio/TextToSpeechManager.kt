@@ -1,5 +1,6 @@
 package ai.macao.app.home.audio
 
+import ai.macao.app.data.LanguageRegistry
 import android.content.Context
 import android.speech.tts.TextToSpeech
 import android.util.Log
@@ -53,21 +54,7 @@ class TextToSpeechManagerImpl(private val context: Context) : TextToSpeechManage
             return
         }
 
-        val normalizedLang = languageCode.lowercase().replace("_", "-")
-        val langPrefix = normalizedLang.split("-").firstOrNull() ?: normalizedLang
-
-        val locale = when {
-            normalizedLang.startsWith("ja") || langPrefix == "ja" || langPrefix == "japanese" -> Locale.JAPANESE
-            normalizedLang.startsWith("es") || langPrefix == "es" || langPrefix == "spanish" -> Locale.forLanguageTag("es-ES")
-            normalizedLang.startsWith("fr") || langPrefix == "fr" || langPrefix == "french" -> Locale.FRANCE
-            normalizedLang.startsWith("de") || langPrefix == "de" || langPrefix == "german" -> Locale.GERMANY
-            normalizedLang.startsWith("it") || langPrefix == "it" || langPrefix == "italian" -> Locale.ITALIAN
-            normalizedLang.startsWith("pt") || langPrefix == "pt" || langPrefix == "portuguese" -> Locale.forLanguageTag("pt-BR")
-            normalizedLang.startsWith("hi") || langPrefix == "hi" || langPrefix == "hindi" -> Locale.forLanguageTag("hi-IN")
-            normalizedLang.startsWith("ko") || langPrefix == "ko" || langPrefix == "korean" -> Locale.KOREAN
-            normalizedLang.startsWith("zh") || langPrefix == "zh" || langPrefix == "chinese" -> Locale.CHINESE
-            else -> Locale.US
-        }
+        val locale = LanguageRegistry.getTtsLocale(languageCode)
 
         try {
             val availability = tts?.isLanguageAvailable(locale) ?: TextToSpeech.LANG_NOT_SUPPORTED

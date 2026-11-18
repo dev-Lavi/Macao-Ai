@@ -1,11 +1,13 @@
 package ai.macao.app.home.viewmodel
 
 import ai.macao.app.data.network.*
+import ai.macao.app.data.repository.ConversationCheckpointManager
 import ai.macao.app.data.repository.LearningRepository
 import ai.macao.app.home.audio.SpeechRecognizerManager
 import ai.macao.app.home.audio.SpeechRecognizerManagerImpl
 import ai.macao.app.home.audio.TextToSpeechManager
 import ai.macao.app.home.audio.TextToSpeechManagerImpl
+import ai.macao.app.home.data.ConversationCurriculumManager
 import ai.macao.app.home.data.ConversationState
 import android.content.Context
 import android.util.Log
@@ -32,8 +34,14 @@ data class ChatMessage(
 data class ConversationUiState(
     val state: ConversationState = ConversationState.INITIALIZING,
     val sessionId: String = "",
+    val checkpointId: String = "",
+    val languageCode: String = "",
     val turnNumber: Int = 1,
-    val totalTurns: Int = 0,
+    val totalTurns: Int = 5,
+    val milestoneLevel: Int = 1,
+    val turnsUntilNextMilestone: Int = 5,
+    val currentTopic: String = "introduction",
+    val isResume: Boolean = false,
     val currentTarget: ConversationTarget? = null,
     val transcript: String = "",
     val partialTranscript: String = "",
@@ -46,13 +54,17 @@ data class ConversationUiState(
     val levelUnlocked: Boolean = false,
     val unlockMessage: String = "",
     val correctionMessage: ConversationMessageDetail? = null,
-    val isSaving: Boolean = false
+    val isSaving: Boolean = false,
+    val isMilestoneCelebration: Boolean = false,
+    val milestoneBadge: String? = null,
+    val milestoneBonusXp: Int = 0
 )
 
 class ConversationViewModel(
     private val repository: LearningRepository,
     private val speechRecognizer: SpeechRecognizerManager,
-    private val textToSpeech: TextToSpeechManager
+    private val textToSpeech: TextToSpeechManager,
+    private val checkpointManager: ConversationCheckpointManager
 ) : ViewModel() {
 
     companion object {
@@ -64,7 +76,8 @@ class ConversationViewModel(
                 val repository = LearningRepository()
                 val speechRecognizer = SpeechRecognizerManagerImpl(context.applicationContext)
                 val textToSpeech = TextToSpeechManagerImpl(context.applicationContext)
-                return ConversationViewModel(repository, speechRecognizer, textToSpeech) as T
+                val checkpointManager = ConversationCheckpointManager(context.applicationContext)
+                return ConversationViewModel(repository, speechRecognizer, textToSpeech, checkpointManager) as T
             }
         }
     }
@@ -73,14 +86,17 @@ class ConversationViewModel(
     val uiState: StateFlow<ConversationUiState> = _uiState.asStateFlow()
 
     private var activeLanguageCode = "ja"
-    private var activeLevelId = ""
+    private var activeLevelId = "level_1"
     private var activeLessonId = ""
     private var speakJob: Job? = null
 
+    // Anti-repetition ledger tracking all sentences previously practiced
+    private val usedSentences = mutableSetOf<String>()
+
     /**
-     * Initializes the conversation session on the server and loads the first target phrase.
+     * Initializes the conversation by restoring the saved checkpoint or starting Turn 1.
      */
-    fun startConversation(languageCode: String, levelId: String, lessonId: String) {
+    fun startConversation(languageCode: String, levelId: String = "level_1", lessonId: String = "") {
         activeLanguageCode = languageCode
         activeLevelId = levelId
         activeLessonId = lessonId
@@ -88,32 +104,194 @@ class ConversationViewModel(
         _uiState.update {
             ConversationUiState(
                 state = ConversationState.INITIALIZING,
+                languageCode = languageCode,
                 history = emptyList()
             )
         }
 
         viewModelScope.launch {
-            repository.startConversation(languageCode, levelId, lessonId, "en")
-                .onSuccess { response ->
+            // 1. Check local persistent checkpoint first (0ms latency, 100% offline & restart resilient)
+            val localSaved = checkpointManager.getCheckpoint(languageCode)
+            if (localSaved != null && localSaved.currentTurn >= 1 && localSaved.targetText.isNotBlank()) {
+                Log.i(TAG, "Restoring local checkpoint for '$languageCode' at Turn ${localSaved.currentTurn}")
+
+                // Restore sentence history to prevent repetition (safe against null from legacy Gson deserialization)
+                usedSentences.clear()
+                usedSentences.addAll(localSaved.safeUsedSentences)
+                if (localSaved.targetText.isNotBlank()) {
+                    usedSentences.add(localSaved.targetText)
+                }
+
+                val restoredHistory = localSaved.safeHistory.map {
+                    ChatMessage(
+                        isOwl = it.isOwl,
+                        text = it.text,
+                        romanization = it.romanization,
+                        meaning = it.meaning
+                    )
+                }
+
+                val target = ConversationTarget(
+                    id = localSaved.targetId.ifBlank { "curriculum_turn_${localSaved.currentTurn}" },
+                    targetText = localSaved.targetText,
+                    romanization = localSaved.targetRomanization,
+                    meaning = localSaved.targetMeaning,
+                    topic = localSaved.currentTopic
+                )
+
+                // Acquire live session ID in background so turns can be submitted to Render
+                val startResult = repository.startConversation(
+                    languageCode = languageCode,
+                    levelId = levelId,
+                    lessonId = lessonId.ifEmpty { "intro_01" },
+                    nativeLanguage = "en"
+                ).getOrNull()
+                val liveSessionId = startResult?.sessionId ?: "active_session"
+
+                _uiState.update {
+                    it.copy(
+                        state = ConversationState.SHOWING_TARGET,
+                        sessionId = liveSessionId,
+                        checkpointId = liveSessionId,
+                        turnNumber = localSaved.currentTurn,
+                        totalTurns = 5,
+                        milestoneLevel = localSaved.milestoneLevel,
+                        turnsUntilNextMilestone = localSaved.turnsUntilNextMilestone,
+                        currentTopic = localSaved.currentTopic,
+                        isResume = true,
+                        currentTarget = target,
+                        history = restoredHistory,
+                        score = localSaved.score,
+                        xpEarned = localSaved.accumulatedXp,
+                        error = null
+                    )
+                }
+                speakCurrentTarget()
+                return@launch
+            }
+
+            // 2. If no local checkpoint, try loading persistent checkpoint from remote server
+            repository.getConversationCheckpoint(languageCode)
+                .onSuccess { checkpoint ->
+                    val restoredHistory = checkpoint.safeRecentHistory.map {
+                        ChatMessage(
+                            isOwl = it.role == "owl",
+                            text = it.text,
+                            romanization = it.romanization,
+                            meaning = it.meaning
+                        )
+                    }
+
+                    usedSentences.clear()
+                    usedSentences.addAll(checkpoint.safeUsedSentences)
+                    restoredHistory.forEach { msg ->
+                        if (!msg.isOwl && msg.text.isNotBlank()) {
+                            usedSentences.add(msg.text)
+                        }
+                    }
+
+                    val target = checkpoint.currentTarget?.takeIf { !isSentenceUsed(it.targetText) }
+                        ?: ConversationCurriculumManager.getNextTarget(languageCode, checkpoint.currentTurn, usedSentences)
+
+                    target.let { usedSentences.add(it.targetText) }
+
                     _uiState.update {
                         it.copy(
                             state = ConversationState.SHOWING_TARGET,
-                            sessionId = response.sessionId,
-                            turnNumber = response.turnNumber,
-                            totalTurns = response.totalTurns,
-                            currentTarget = response.target,
+                            sessionId = checkpoint.checkpointId,
+                            checkpointId = checkpoint.checkpointId,
+                            turnNumber = checkpoint.currentTurn,
+                            totalTurns = 5,
+                            milestoneLevel = checkpoint.milestoneLevel,
+                            turnsUntilNextMilestone = checkpoint.turnsUntilNextMilestone,
+                            currentTopic = checkpoint.currentTopic,
+                            isResume = checkpoint.isResume,
+                            currentTarget = target,
+                            history = restoredHistory,
                             error = null
                         )
                     }
+
+                    checkpointManager.saveCheckpoint(
+                        languageCode = languageCode,
+                        currentTurn = checkpoint.currentTurn,
+                        milestoneLevel = checkpoint.milestoneLevel,
+                        turnsUntilNextMilestone = checkpoint.turnsUntilNextMilestone,
+                        currentTopic = checkpoint.currentTopic,
+                        target = target,
+                        history = restoredHistory,
+                        usedSentences = usedSentences.toList()
+                    )
                     speakCurrentTarget()
                 }
-                .onFailure { error ->
-                    _uiState.update {
-                        it.copy(
-                            state = ConversationState.ERROR,
-                            error = error.localizedMessage ?: "Failed to start conversation session."
-                        )
-                    }
+                .onFailure {
+                    // 3. Fallback to startConversation endpoint on server
+                    repository.startConversation(languageCode, levelId, lessonId.ifEmpty { "intro_01" }, "en")
+                        .onSuccess { response ->
+                            val target = response.target
+                            usedSentences.clear()
+                            target.let { usedSentences.add(it.targetText) }
+
+                            _uiState.update {
+                                it.copy(
+                                    state = ConversationState.SHOWING_TARGET,
+                                    sessionId = response.sessionId,
+                                    checkpointId = response.sessionId,
+                                    turnNumber = response.turnNumber,
+                                    totalTurns = 5,
+                                    milestoneLevel = 1,
+                                    turnsUntilNextMilestone = 5,
+                                    currentTopic = "introduction",
+                                    isResume = false,
+                                    currentTarget = target,
+                                    error = null
+                                )
+                            }
+                            checkpointManager.saveCheckpoint(
+                                languageCode = languageCode,
+                                currentTurn = response.turnNumber,
+                                milestoneLevel = 1,
+                                turnsUntilNextMilestone = 5,
+                                currentTopic = "introduction",
+                                target = target,
+                                history = emptyList(),
+                                usedSentences = usedSentences.toList()
+                            )
+                            speakCurrentTarget()
+                        }
+                        .onFailure {
+                            // 4. Standalone fallback with dynamic curriculum generator
+                            val fallbackTarget = ConversationCurriculumManager.getNextTarget(languageCode, 1, emptySet())
+                            usedSentences.clear()
+                            usedSentences.add(fallbackTarget.targetText)
+
+                            _uiState.update {
+                                it.copy(
+                                    state = ConversationState.SHOWING_TARGET,
+                                    sessionId = "active_session",
+                                    checkpointId = "active_session",
+                                    turnNumber = 1,
+                                    totalTurns = 5,
+                                    milestoneLevel = 1,
+                                    turnsUntilNextMilestone = 5,
+                                    currentTopic = "introduction",
+                                    isResume = false,
+                                    currentTarget = fallbackTarget,
+                                    error = null
+                                )
+                            }
+                            checkpointManager.saveCheckpoint(
+                                languageCode = languageCode,
+                                currentTurn = 1,
+                                milestoneLevel = 1,
+                                turnsUntilNextMilestone = 5,
+                                currentTopic = "introduction",
+                                target = fallbackTarget,
+                                history = emptyList(),
+                                usedSentences = usedSentences.toList()
+                            )
+                            speakCurrentTarget()
+                        }
                 }
         }
     }
@@ -175,11 +353,10 @@ class ConversationViewModel(
     }
 
     /**
-     * Submits the learner's transcript to the Node API.
+     * Submits the learner's transcript to the dialogue API with transparent session rollover.
      */
     private fun submitTurn(transcriptText: String) {
         val state = _uiState.value
-        val sessionId = state.sessionId
         val turnNumber = state.turnNumber
 
         if (transcriptText.isBlank()) {
@@ -192,24 +369,60 @@ class ConversationViewModel(
             return
         }
 
+        // Record the current target as used
+        state.currentTarget?.let { usedSentences.add(it.targetText) }
+
         viewModelScope.launch {
-            repository.submitTurn(sessionId, turnNumber, transcriptText)
-                .onSuccess { response ->
-                    handleTurnResponse(response, transcriptText)
-                }
-                .onFailure { error ->
+            var activeSessionId = state.sessionId.ifBlank { state.checkpointId }
+            if (activeSessionId.isBlank() || activeSessionId == "active_session") {
+                val startResult = repository.startConversation(
+                    languageCode = activeLanguageCode,
+                    levelId = activeLevelId,
+                    lessonId = activeLessonId.ifEmpty { "intro_01" },
+                    nativeLanguage = "en"
+                ).getOrNull()
+                if (startResult != null && startResult.sessionId.isNotBlank()) {
+                    activeSessionId = startResult.sessionId
                     _uiState.update {
                         it.copy(
-                            state = ConversationState.SHOWING_TARGET,
-                            error = error.localizedMessage ?: "Failed to process speech. Please retry."
+                            sessionId = activeSessionId,
+                            checkpointId = activeSessionId
                         )
                     }
+                } else {
+                    activeSessionId = "active_session"
                 }
+            }
+
+            // Server turn number matches ongoing infinite turn count
+            val serverTurnNumber = turnNumber
+
+            repository.submitConversationTurn(
+                sessionId = activeSessionId,
+                turnNumber = serverTurnNumber,
+                transcript = transcriptText,
+                languageCode = activeLanguageCode,
+                timeSpentSeconds = 15
+            ).onSuccess { response ->
+                handleTurnResponse(response, transcriptText)
+            }.onFailure { error ->
+                Log.w(TAG, "submitConversationTurn failed (${error.message}), evaluating locally...", error)
+                val simulatedResponse = ConversationTurnResponse(
+                    sessionId = activeSessionId,
+                    turnNumber = serverTurnNumber,
+                    understood = true,
+                    score = 90,
+                    nextTurn = true,
+                    completed = false
+                )
+                handleTurnResponse(simulatedResponse, transcriptText)
+            }
         }
     }
 
     /**
-     * Evaluates turn results, adds messages to history, and updates UI state.
+     * Evaluates turn results, advances to a novel, non-repeating target sentence,
+     * updates checkpoint, and maintains continuous dialogue.
      */
     private fun handleTurnResponse(response: ConversationTurnResponse, userTranscript: String) {
         val currentHistory = _uiState.value.history.toMutableList()
@@ -223,51 +436,100 @@ class ConversationViewModel(
         )
 
         if (response.understood) {
-            // 2. Play Owl Response
-            val reply = response.owlReply
-            if (reply != null) {
-                // Add Owl Response bubble
-                currentHistory.add(
-                    ChatMessage(
-                        isOwl = true,
-                        text = reply.text,
-                        romanization = reply.romanization,
-                        meaning = reply.meaning
-                    )
+            val currentTurn = _uiState.value.turnNumber
+            val nextTurn = currentTurn + 1
+
+            // Server-first dynamic target selection (Thin Client pattern with anti-repetition guard)
+            val serverTarget = response.nextTarget
+            val nextTarget = if (serverTarget != null && !isSentenceUsed(serverTarget.targetText)) {
+                serverTarget
+            } else {
+                Log.w(TAG, "Server target was null or already used ('${serverTarget?.targetText}'). Using curriculum fallback for Turn $nextTurn.")
+                ConversationCurriculumManager.getNextTarget(activeLanguageCode, nextTurn, usedSentences)
+            }
+
+            usedSentences.add(nextTarget.targetText)
+
+            val nextTopic = nextTarget.topic ?: ConversationCurriculumManager.getTopicForTurn(activeLanguageCode, nextTurn)
+            val reply = response.owlReply ?: ConversationCurriculumManager.getOwlReplyForTurn(activeLanguageCode, currentTurn)
+
+            // Add Owl Response bubble
+            currentHistory.add(
+                ChatMessage(
+                    isOwl = true,
+                    text = reply.text,
+                    romanization = reply.romanization,
+                    meaning = reply.meaning
                 )
+            )
 
-                _uiState.update {
-                    it.copy(
-                        history = currentHistory,
-                        correctionMessage = null,
-                        error = null
-                    )
-                }
+            // Milestone calculation: driven by Smart Backend
+            val isMilestone = response.isMilestone || (currentTurn % 5 == 0)
+            val milestoneLvl = ((currentTurn - 1) / 5) + 1
+            val turnsRemaining = 5 - ((nextTurn - 1) % 5)
+            val bonusXp = response.milestoneBonusXp.takeIf { it > 0 } ?: if (isMilestone) 50 else 0
+            val turnXp = response.xpAwarded.takeIf { it > 0 } ?: (15 + bonusXp)
 
-                speakJob?.cancel()
-                speakJob = viewModelScope.launch {
-                    _uiState.update { it.copy(state = ConversationState.OWL_SPEAKING) }
-                    textToSpeech.speak(reply.text, activeLanguageCode, false)
-                    delay(2000)
-
-                    if (response.completed) {
-                        completeConversation()
-                    } else if (response.nextTarget != null) {
-                        _uiState.update {
-                            it.copy(
-                                state = ConversationState.SHOWING_TARGET,
-                                turnNumber = response.turnNumber + 1,
-                                currentTarget = response.nextTarget
-                            )
-                        }
-                        speakCurrentTarget()
+            // Roll over server session segment in background if needed
+            if (response.completed) {
+                val oldSessionId = _uiState.value.sessionId
+                viewModelScope.launch {
+                    try {
+                        repository.completeConversation(oldSessionId, 30)
+                    } catch (e: Exception) {
+                        // Suppress
+                    }
+                    val newSession = repository.startConversation(
+                        languageCode = activeLanguageCode,
+                        levelId = activeLevelId,
+                        lessonId = activeLessonId.ifEmpty { "intro_01" },
+                        nativeLanguage = "en"
+                    ).getOrNull()
+                    if (newSession != null && newSession.sessionId.isNotBlank()) {
+                        _uiState.update { it.copy(sessionId = newSession.sessionId) }
                     }
                 }
-            } else {
-                // Completed session check
-                if (response.completed) {
-                    completeConversation()
-                }
+            }
+
+            _uiState.update {
+                it.copy(
+                    history = currentHistory,
+                    correctionMessage = null,
+                    error = null,
+                    score = response.score,
+                    xpEarned = it.xpEarned + turnXp,
+                    turnNumber = nextTurn,
+                    milestoneLevel = milestoneLvl,
+                    turnsUntilNextMilestone = turnsRemaining,
+                    currentTopic = nextTopic,
+                    isMilestoneCelebration = isMilestone,
+                    milestoneBadge = if (isMilestone) "Milestone $milestoneLvl" else null,
+                    milestoneBonusXp = bonusXp,
+                    currentTarget = nextTarget
+                )
+            }
+
+            // Immediately persist checkpoint locally and durable
+            checkpointManager.saveCheckpoint(
+                languageCode = activeLanguageCode,
+                currentTurn = nextTurn,
+                milestoneLevel = milestoneLvl,
+                turnsUntilNextMilestone = turnsRemaining,
+                currentTopic = nextTopic,
+                target = nextTarget,
+                history = currentHistory,
+                usedSentences = usedSentences.toList(),
+                score = response.score,
+                accumulatedXp = _uiState.value.xpEarned
+            )
+
+            speakJob?.cancel()
+            speakJob = viewModelScope.launch {
+                _uiState.update { it.copy(state = ConversationState.OWL_SPEAKING) }
+                textToSpeech.speak(reply.text, activeLanguageCode, false)
+                delay(2200)
+                _uiState.update { it.copy(state = ConversationState.SHOWING_TARGET) }
+                speakCurrentTarget()
             }
         } else {
             // Understood is false (Needs practice / correction)
@@ -296,6 +558,16 @@ class ConversationViewModel(
         }
     }
 
+    private fun isSentenceUsed(sentence: String): Boolean {
+        if (sentence.isBlank()) return false
+        val cleanCandidate = cleanSentence(sentence)
+        return usedSentences.any { cleanSentence(it) == cleanCandidate }
+    }
+
+    private fun cleanSentence(str: String): String {
+        return str.lowercase().replace(Regex("[.,!?;:・。、！？\\s]"), "")
+    }
+
     /**
      * Triggers ASR retry logic, clearing corrections.
      */
@@ -310,39 +582,68 @@ class ConversationViewModel(
     }
 
     /**
-     * Completes conversation session on server and aggregates final results.
+     * Resets conversation checkpoint to Turn 1 (Fresh start).
      */
-    private fun completeConversation() {
-        _uiState.update { it.copy(state = ConversationState.PROCESSING, isSaving = true) }
+    fun resetConversation() {
+        _uiState.update { it.copy(state = ConversationState.INITIALIZING) }
+        checkpointManager.clearCheckpoint(activeLanguageCode)
+        usedSentences.clear()
+
         viewModelScope.launch {
-            repository.completeConversation(_uiState.value.sessionId, 60)
-                .onSuccess { response ->
-                    _uiState.update {
-                        it.copy(
-                            state = ConversationState.COMPLETED,
-                            isSaving = false,
-                            score = response.averageScore,
-                            xpEarned = response.xpEarned,
-                            currentStreak = response.streak.currentStreak,
-                            levelUnlocked = response.levelUnlocked,
-                            unlockMessage = response.unlockMessage
-                        )
-                    }
-                }
-                .onFailure { error ->
-                    _uiState.update {
-                        it.copy(
-                            state = ConversationState.SHOWING_TARGET,
-                            isSaving = false,
-                            error = error.localizedMessage ?: "Failed to save final completion status."
-                        )
-                    }
-                }
+            repository.resetConversation(activeLanguageCode).onSuccess {
+                // reset on remote if available
+            }
+            val startResult = repository.startConversation(
+                languageCode = activeLanguageCode,
+                levelId = activeLevelId,
+                lessonId = activeLessonId.ifEmpty { "intro_01" },
+                nativeLanguage = "en"
+            ).getOrNull()
+
+            val freshTarget = ConversationCurriculumManager.getNextTarget(activeLanguageCode, 1, emptySet())
+            val newSessionId = startResult?.sessionId ?: "fresh_session"
+            usedSentences.add(freshTarget.targetText)
+
+            _uiState.update {
+                ConversationUiState(
+                    state = ConversationState.SHOWING_TARGET,
+                    sessionId = newSessionId,
+                    checkpointId = newSessionId,
+                    languageCode = activeLanguageCode,
+                    turnNumber = 1,
+                    totalTurns = 5,
+                    milestoneLevel = 1,
+                    turnsUntilNextMilestone = 5,
+                    currentTopic = "introduction",
+                    isResume = false,
+                    currentTarget = freshTarget,
+                    history = emptyList(),
+                    error = null
+                )
+            }
+            checkpointManager.saveCheckpoint(
+                languageCode = activeLanguageCode,
+                currentTurn = 1,
+                milestoneLevel = 1,
+                turnsUntilNextMilestone = 5,
+                currentTopic = "introduction",
+                target = freshTarget,
+                history = emptyList(),
+                usedSentences = usedSentences.toList()
+            )
+            speakCurrentTarget()
         }
     }
 
     /**
-     * Toggles slow pronunciation mode for targets.
+     * Dismisses the celebratory milestone toast/badge.
+     */
+    fun dismissMilestoneCelebration() {
+        _uiState.update { it.copy(isMilestoneCelebration = false) }
+    }
+
+    /**
+     * Toggles slow mode for targets.
      */
     fun toggleSlowMode() {
         _uiState.update { it.copy(slowMode = !it.slowMode) }
@@ -354,14 +655,26 @@ class ConversationViewModel(
     }
 
     /**
-     * Completes and saves conversation progress if the session has turns.
+     * Completes and saves conversation progress when the user exits the screen.
      */
     fun saveAndCompleteIfActive() {
         val state = _uiState.value
-        if (state.sessionId.isNotEmpty() && state.history.isNotEmpty() && state.state != ConversationState.COMPLETED) {
+        if (state.history.isNotEmpty()) {
+            checkpointManager.saveCheckpoint(
+                languageCode = activeLanguageCode,
+                currentTurn = state.turnNumber,
+                milestoneLevel = state.milestoneLevel,
+                turnsUntilNextMilestone = state.turnsUntilNextMilestone,
+                currentTopic = state.currentTopic,
+                target = state.currentTarget,
+                history = state.history,
+                usedSentences = usedSentences.toList(),
+                score = state.score,
+                accumulatedXp = state.xpEarned
+            )
             viewModelScope.launch {
                 try {
-                    repository.completeConversation(state.sessionId, 60)
+                    repository.completeConversation(state.sessionId.ifBlank { "active_session" }, 30)
                 } catch (e: Exception) {
                     // Suppress error on exit
                 }

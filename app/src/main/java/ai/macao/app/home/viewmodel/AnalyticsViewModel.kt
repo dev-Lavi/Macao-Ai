@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import ai.macao.app.data.network.AnalyticsResponse
 import ai.macao.app.data.repository.AnalyticsRepository
+import ai.macao.app.data.repository.AnalyticsSanitizer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -34,7 +35,8 @@ class AnalyticsViewModel(
         _uiState.value = AnalyticsUiState.Loading
         viewModelScope.launch {
             repository.getAnalyticsSummary(languageCode)
-                .onSuccess { response ->
+                .onSuccess { rawResponse ->
+                    val response = AnalyticsSanitizer.sanitize(rawResponse)
                     val defaultDate = response.dateStrip.dates.firstOrNull { it.isToday }?.dateStr
                         ?: response.dateStrip.dates.firstOrNull()?.dateStr
                         ?: ""
@@ -54,7 +56,8 @@ class AnalyticsViewModel(
     fun refresh(languageCode: String? = null) {
         viewModelScope.launch {
             repository.getAnalyticsSummary(languageCode)
-                .onSuccess { response ->
+                .onSuccess { rawResponse ->
+                    val response = AnalyticsSanitizer.sanitize(rawResponse)
                     val currentSelected = (_uiState.value as? AnalyticsUiState.Success)?.selectedDateStr
                     val defaultDate = currentSelected?.ifEmpty { null }
                         ?: response.dateStrip.dates.firstOrNull { it.isToday }?.dateStr

@@ -1,5 +1,6 @@
 package ai.macao.app
 
+import ai.macao.app.data.LanguageRegistry
 import ai.macao.app.home.*
 import ai.macao.app.home.data.*
 import ai.macao.app.home.viewmodel.*
@@ -170,20 +171,12 @@ fun MainAppShell(
         }
     }
 
-    val langCode = remember(userProfile) {
-        val langName = userProfile?.onboarding?.learningLanguage ?: "Japanese"
-        when (langName.lowercase()) {
-            "spanish" -> "es"
-            "japanese" -> "ja"
-            "english" -> "en"
-            "french" -> "fr"
-            "german" -> "de"
-            "italian" -> "it"
-            "portuguese" -> "pt"
-            "hindi" -> "hi"
-            else -> "ja"
-        }
+    val langConfig = remember(userProfile) {
+        val rawLanguage = userProfile?.onboarding?.learningLanguage?.trim().orEmpty()
+        LanguageRegistry.getByCode(rawLanguage)
     }
+    val currentLearningLanguage = langConfig.name
+    val langCode = langConfig.code
 
     LaunchedEffect(langCode) {
         learningViewModel.loadLevels(langCode)
@@ -226,8 +219,8 @@ fun MainAppShell(
                 )
             } else if (state.lesson.category == "Situation Mission") {
                 val missionDataState by learningViewModel.missionDataState.collectAsState()
-                val missionData = missionDataState ?: remember(state.lesson.languageCode) {
-                    MissionRepository.getAirportMission(state.lesson.languageCode)
+                val missionData = missionDataState ?: remember(state.lesson.languageCode, state.lesson.id) {
+                    MissionRepository.getMissionById(state.lesson.id, state.lesson.languageCode)
                 }
                 SituationMissionScreen(
                     missionData = missionData,
@@ -260,6 +253,7 @@ fun MainAppShell(
                 accuracy = state.accuracy,
                 isSaving = state.isSaving,
                 saveError = state.error,
+                languageCode = state.languageCode.ifEmpty { langCode },
                 onSaveAndContinue = {
                     learningViewModel.saveProgressAndUnlock(
                         onComplete = {
@@ -312,9 +306,10 @@ fun MainAppShell(
                     }
                 )
             } else {
-                val stagesList = remember(levelsState) {
+                val completedMissions by learningViewModel.completedMissions.collectAsState()
+                val stagesList = remember(levelsState, completedMissions) {
                     when (val levels = levelsState) {
-                        is LevelsUiState.Success -> mapLevelsToStages(levels.levels)
+                        is LevelsUiState.Success -> mapLevelsToStages(levels.levels, completedMissions)
                         else -> emptyList()
                     }
                 }
@@ -386,7 +381,7 @@ fun MainAppShell(
                                         userName      = userName,
                                         userRepository = userRepository,
                                         stages        = stagesList,
-                                        learningLang  = userProfile?.onboarding?.learningLanguage ?: "Japanese",
+                                        learningLang  = currentLearningLanguage,
                                         notifCount    = 5,
                                         selectedTab   = selectedTab,
                                         onTabSelected = { selectedTab = it },
@@ -419,7 +414,7 @@ fun MainAppShell(
                             "it" -> "objects_it_01"
                             "pt" -> "objects_pt_01"
                             "hi" -> "objects_hi_01"
-                            else -> "jp_n5_intro_01"
+                            else -> "${langCode}_intro_01"
                         }
 
                         LaunchedEffect(langCode) {
@@ -450,32 +445,24 @@ fun MainAppShell(
                         )
                     }
 
-                    HomeTab.Chart -> {
+                    HomeTab.Leaderboard -> {
+                        val leaderboardViewModel: LeaderboardViewModel = viewModel()
+                        LeaderboardScreen(
+                            viewModel               = leaderboardViewModel,
+                            selectedTab             = selectedTab,
+                            onTabSelected           = { selectedTab = it },
+                            onBack                  = { selectedTab = HomeTab.Home },
+                            currentLearningLanguage = currentLearningLanguage,
+                        )
+                    }
+
+                    HomeTab.Streaks -> {
                         val analyticsViewModel: AnalyticsViewModel = viewModel()
                         AnalyticsScreen(
                             viewModel     = analyticsViewModel,
                             selectedTab   = selectedTab,
                             onTabSelected = { selectedTab = it },
                             onBack        = { selectedTab = HomeTab.Home },
-                        )
-                    }
-
-                    HomeTab.Notification -> {
-                        HomeScreen(
-                            userName      = userName,
-                            userRepository = userRepository,
-                            stages        = stagesList,
-                            learningLang  = userProfile?.onboarding?.learningLanguage ?: "Japanese",
-                            selectedTab   = selectedTab,
-                            onTabSelected = { selectedTab = it },
-                            onStageClick  = { stage ->
-                                val encodedId = stage.lessonData.promptText
-                                val parts = encodedId.split("|")
-                                if (parts.size == 2) {
-                                    learningViewModel.startLesson(parts[1], langCode, parts[0])
-                                }
-                            },
-                            onProfileClick = { showSettings = true },
                         )
                     }
                 }
@@ -505,8 +492,15 @@ private fun OnboardingCheckScreen() {
 /**
  * Maps levels and completion metrics dynamically into the winding path stage list.
  */
-private fun mapLevelsToStages(levels: List<LevelResponse>): List<StageModel> {
+private fun mapLevelsToStages(
+    levels: List<LevelResponse>,
+    completedMissions: Set<String> = emptySet()
+): List<StageModel> {
     val stages = mutableListOf<StageModel>()
+
+    val isMission1Done = completedMissions.contains("mission_airport_01")
+    val isMission2Done = completedMissions.contains("mission_hotel_02")
+    val isMission3Done = completedMissions.contains("mission_pharmacy_03")
 
     // Mission 1: Airport Situation level as Stage 1
     stages.add(
@@ -515,9 +509,9 @@ private fun mapLevelsToStages(levels: List<LevelResponse>): List<StageModel> {
             levelNumber = 1,
             title = "Mission 1: The Airport",
             subtitle = "Arrival & Airport Essentials",
-            state = StageState.CURRENT,
+            state = if (isMission1Done) StageState.COMPLETED else StageState.CURRENT,
             decoration = StageDecoration.LIGHTNING,
-            hasPlayerAvatar = true,
+            hasPlayerAvatar = !isMission1Done,
             xOffsetDp = -75,
             lessonData = LessonData(
                 levelTitle = "Level 1 - Airport Mission",
@@ -529,8 +523,50 @@ private fun mapLevelsToStages(levels: List<LevelResponse>): List<StageModel> {
         )
     )
 
-    var stageId = 2
-    val offsets = listOf(65, -55, 70, -65, 50, -40)
+    // Mission 2: Hotel Check-In Situation level as Stage 2
+    stages.add(
+        StageModel(
+            id = 2,
+            levelNumber = 2,
+            title = "Mission 2: Hotel Check-In",
+            subtitle = "At the Reception & Key Request",
+            state = if (isMission2Done) StageState.COMPLETED else (if (isMission1Done) StageState.CURRENT else StageState.LOCKED),
+            decoration = StageDecoration.STAR,
+            hasPlayerAvatar = isMission1Done && !isMission2Done,
+            xOffsetDp = 65,
+            lessonData = LessonData(
+                levelTitle = "Level 2 - Hotel Check-In",
+                japaneseText = "Mission 2: Hotel Check-In",
+                romajiText = "Le Petit Marais",
+                translationText = "Situation Level",
+                promptText = "level_2_situation|mission_hotel_02"
+            )
+        )
+    )
+
+    // Mission 3: Pharmacy Situation level as Stage 3
+    stages.add(
+        StageModel(
+            id = 3,
+            levelNumber = 3,
+            title = "Mission 3: La Farmacia",
+            subtitle = "Pharmacy & Medicine Consultation",
+            state = if (isMission3Done) StageState.COMPLETED else (if (isMission2Done) StageState.CURRENT else StageState.LOCKED),
+            decoration = StageDecoration.CHEST,
+            hasPlayerAvatar = isMission2Done && !isMission3Done,
+            xOffsetDp = -55,
+            lessonData = LessonData(
+                levelTitle = "Level 3 - Pharmacy Mission",
+                japaneseText = "Mission 3: La Farmacia",
+                romajiText = "Farmacia San Jerónimo",
+                translationText = "Situation Level",
+                promptText = "level_3_situation|mission_pharmacy_03"
+            )
+        )
+    )
+
+    var stageId = 4
+    val offsets = listOf(-55, 70, -65, 50, -40, 65)
 
     levels.forEach { level ->
         level.units?.forEach { unit ->
