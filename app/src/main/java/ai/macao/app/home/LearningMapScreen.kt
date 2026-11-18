@@ -86,9 +86,6 @@ fun LearningMapScreen(
     modifier: Modifier = Modifier,
 ) {
     val scrollState = rememberScrollState()
-    val activeStage = remember(stages) {
-        stages.find { it.state == StageState.CURRENT } ?: stages.firstOrNull()
-    }
 
     Box(
         modifier = modifier
@@ -98,19 +95,9 @@ fun LearningMapScreen(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(top = 16.dp, bottom = 120.dp), // Clear top bar and bottom nav
+                .padding(top = 8.dp, bottom = 120.dp), // Clear top bar and bottom nav
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            // Journey Card Header showing current active level details
-            LevelJourneyHeader(stage = activeStage)
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Macao AI Games Quick Play Banner
-            MacaoGamesBannerCard(onClick = onGamesClick)
-
-            Spacer(modifier = Modifier.height(16.dp))
-
             stages.forEachIndexed { index, stage ->
                 // Render stage island node
                 StageNode(
@@ -133,72 +120,7 @@ fun LearningMapScreen(
     }
 }
 
-/**
- * Level Journey Card Header showing active level details, estimated study time, and owl_books mascot.
- */
-@Composable
-private fun LevelJourneyHeader(
-    stage: StageModel?,
-    modifier: Modifier = Modifier
-) {
-    if (stage == null) return
 
-    Card(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 8.dp)
-            .shadow(6.dp, RoundedCornerShape(24.dp), spotColor = MindfulBrown.copy(alpha = 0.15f)),
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(18.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "YOUR CURRENT LEVEL",
-                    fontFamily = ClashGroteskFontFamily,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = OrangeAccent,
-                    letterSpacing = 1.sp
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = stage.lessonData.levelTitle,
-                    fontFamily = ClashGroteskFontFamily,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MindfulBrown
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = "Active Unit: ${stage.title}",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MindfulBrown80
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = "Keep going! You're making awesome progress.",
-                    fontSize = 11.sp,
-                    color = MindfulBrown60,
-                    fontWeight = FontWeight.Medium
-                )
-            }
-            Spacer(modifier = Modifier.width(12.dp))
-            Image(
-                painter = painterResource(id = R.drawable.owl_books),
-                contentDescription = "Active Level Mascot",
-                modifier = Modifier.size(76.dp),
-                contentScale = ContentScale.Fit
-            )
-        }
-    }
-}
 
 /**
  * Single Stage Platform Node using stage.png as the floating island asset.
@@ -591,93 +513,4 @@ private fun ConnectingPath(
     }
 }
 
-@Composable
-private fun MacaoGamesBannerCard(
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Card(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp)
-            .shadow(4.dp, RoundedCornerShape(20.dp), ambientColor = MindfulBrown.copy(0.1f))
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            // Game Icon in soft orange pill
-            Box(
-                modifier = Modifier
-                    .size(46.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(Color(0xFFFFF2E6)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    painter = painterResource(id = R.drawable.bx_game),
-                    contentDescription = "Games",
-                    tint = OrangeAccent,
-                    modifier = Modifier.size(26.dp)
-                )
-            }
 
-            Spacer(modifier = Modifier.width(14.dp))
-
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = "Macao AI Games",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp,
-                        color = MindfulBrown
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Color(0xFFFFECE5))
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                    ) {
-                        Text(
-                            text = "NEW",
-                            fontWeight = FontWeight.Black,
-                            fontSize = 9.sp,
-                            color = OrangeAccent
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = "Guess the Object • Visual Vocabulary",
-                    fontSize = 12.sp,
-                    color = MindfulBrown60
-                )
-            }
-
-            Spacer(modifier = Modifier.width(8.dp))
-
-            // Play Pill
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(OrangeAccent)
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "PLAY",
-                    fontWeight = FontWeight.Black,
-                    fontSize = 12.sp,
-                    color = Color.White,
-                    letterSpacing = 0.5.sp
-                )
-            }
-        }
-    }
-}
