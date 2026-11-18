@@ -94,6 +94,7 @@ fun HomeScreen(
     onStageClick   : (StageModel) -> Unit = {},
     onNotifClick   : () -> Unit = {},
     onProfileClick : () -> Unit = {},
+    onGamesClick   : () -> Unit = {},
 ) {
     var profileImageUrl by remember { mutableStateOf("") }
     
@@ -118,6 +119,7 @@ fun HomeScreen(
                 profileImageUrl = profileImageUrl,
                 onNotifClick   = onNotifClick,
                 onProfileClick = onProfileClick,
+                onGamesClick   = onGamesClick,
             )
 
             // ── Learning Map (Scrollable vertical map) ──────────────────────
@@ -130,6 +132,7 @@ fun HomeScreen(
                     userName = userName,
                     stages = stages,
                     onStageClick = onStageClick,
+                    onGamesClick = onGamesClick,
                 )
             }
         }
@@ -153,6 +156,7 @@ private fun HomeTopBar(
     profileImageUrl: String,
     onNotifClick  : () -> Unit,
     onProfileClick: () -> Unit,
+    onGamesClick  : () -> Unit,
 ) {
     Row(
         modifier = Modifier
@@ -248,6 +252,26 @@ private fun HomeTopBar(
                 }
             }
         }
+
+        // ── Macao AI Games launcher button ────────────────────────────────────
+        Box(
+            modifier = Modifier
+                .size(44.dp)
+                .shadow(6.dp, CircleShape, ambientColor = MindfulBrown.copy(0.12f))
+                .clip(CircleShape)
+                .background(Color.White)
+                .clickable(onClick = onGamesClick),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                painter            = painterResource(R.drawable.bx_game),
+                contentDescription = "Macao AI Games",
+                tint               = OrangeAccent,
+                modifier           = Modifier.size(24.dp),
+            )
+        }
+
+        Spacer(modifier = Modifier.width(10.dp))
 
         // ── Notification button ──────────────────────────────────────────────
         Box(

@@ -4,6 +4,8 @@ import ai.macao.app.data.LanguageRegistry
 import ai.macao.app.home.*
 import ai.macao.app.home.data.*
 import ai.macao.app.home.viewmodel.*
+import ai.macao.app.home.games.MacaoGameLoadingScreen
+import ai.macao.app.home.games.MacaoGamePlayScreen
 import ai.macao.app.data.network.LevelResponse
 import ai.macao.app.onboarding.OnboardingScreen
 import ai.macao.app.onboarding.SplashScreen
@@ -161,6 +163,8 @@ fun MainAppShell(
 ) {
     var selectedTab by remember { mutableStateOf(HomeTab.Home) }
     var showSettings by remember { mutableStateOf(false) }
+    var isGameLoading by remember { mutableStateOf(false) }
+    var isGamePlaying by remember { mutableStateOf(false) }
 
     // Fetch user profile to resolve active learning language code
     var userProfile by remember { mutableStateOf<UserProfile?>(null) }
@@ -177,6 +181,28 @@ fun MainAppShell(
     }
     val currentLearningLanguage = langConfig.name
     val langCode = langConfig.code
+
+    if (isGameLoading) {
+        MacaoGameLoadingScreen(
+            onLoadingComplete = {
+                isGameLoading = false
+                isGamePlaying = true
+            }
+        )
+        return
+    }
+
+    if (isGamePlaying) {
+        MacaoGamePlayScreen(
+            languageCode = langCode,
+            onExitGame = { isGamePlaying = false },
+            onGameComplete = { xp, accuracy ->
+                learningViewModel.completeSituationMission(xp, accuracy.toDouble())
+                isGamePlaying = false
+            }
+        )
+        return
+    }
 
     LaunchedEffect(langCode) {
         learningViewModel.loadLevels(langCode)
@@ -393,6 +419,7 @@ fun MainAppShell(
                                             }
                                         },
                                         onProfileClick = { showSettings = true },
+                                        onGamesClick   = { isGameLoading = true },
                                     )
                                 }
                             }

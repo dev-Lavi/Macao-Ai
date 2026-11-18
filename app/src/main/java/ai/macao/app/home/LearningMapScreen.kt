@@ -82,6 +82,7 @@ fun LearningMapScreen(
     userName: String,
     stages: List<StageModel> = SampleStageData.sampleStages,
     onStageClick: (StageModel) -> Unit,
+    onGamesClick: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val scrollState = rememberScrollState()
@@ -102,6 +103,11 @@ fun LearningMapScreen(
         ) {
             // Journey Card Header showing current active level details
             LevelJourneyHeader(stage = activeStage)
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Macao AI Games Quick Play Banner
+            MacaoGamesBannerCard(onClick = onGamesClick)
 
             Spacer(modifier = Modifier.height(16.dp))
 
@@ -581,6 +587,97 @@ private fun ConnectingPath(
                     .align(Alignment.TopCenter),
                 contentScale = ContentScale.Fit,
             )
+        }
+    }
+}
+
+@Composable
+private fun MacaoGamesBannerCard(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 24.dp)
+            .shadow(4.dp, RoundedCornerShape(20.dp), ambientColor = MindfulBrown.copy(0.1f))
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // Game Icon in soft orange pill
+            Box(
+                modifier = Modifier
+                    .size(46.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(Color(0xFFFFF2E6)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painter = painterResource(id = R.drawable.bx_game),
+                    contentDescription = "Games",
+                    tint = OrangeAccent,
+                    modifier = Modifier.size(26.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.width(14.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = "Macao AI Games",
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp,
+                        color = MindfulBrown
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Color(0xFFFFECE5))
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = "NEW",
+                            fontWeight = FontWeight.Black,
+                            fontSize = 9.sp,
+                            color = OrangeAccent
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = "Guess the Object • Visual Vocabulary",
+                    fontSize = 12.sp,
+                    color = MindfulBrown60
+                )
+            }
+
+            Spacer(modifier = Modifier.width(8.dp))
+
+            // Play Pill
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(OrangeAccent)
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "PLAY",
+                    fontWeight = FontWeight.Black,
+                    fontSize = 12.sp,
+                    color = Color.White,
+                    letterSpacing = 0.5.sp
+                )
+            }
         }
     }
 }
