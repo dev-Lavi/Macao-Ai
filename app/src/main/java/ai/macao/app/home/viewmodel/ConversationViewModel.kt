@@ -89,6 +89,7 @@ class ConversationViewModel(
     private var activeLevelId = "level_1"
     private var activeLessonId = ""
     private var speakJob: Job? = null
+    private var pendingNextTarget: ConversationTarget? = null
 
     // Anti-repetition ledger tracking all sentences previously practiced
     private val usedSentences = mutableSetOf<String>()
@@ -100,6 +101,9 @@ class ConversationViewModel(
         activeLanguageCode = languageCode
         activeLevelId = levelId
         activeLessonId = lessonId
+        speakJob?.cancel()
+        textToSpeech.stop()
+        pendingNextTarget = null
 
         _uiState.update {
             ConversationUiState(
@@ -304,8 +308,7 @@ class ConversationViewModel(
         speakJob?.cancel()
         speakJob = viewModelScope.launch {
             _uiState.update { it.copy(state = ConversationState.OWL_SPEAKING) }
-            textToSpeech.speak(target.targetText, activeLanguageCode, _uiState.value.slowMode)
-            delay(1500)
+            textToSpeech.speakAndAwait(target.targetText, activeLanguageCode, _uiState.value.slowMode)
             _uiState.update { it.copy(state = ConversationState.SHOWING_TARGET) }
         }
     }
@@ -317,6 +320,9 @@ class ConversationViewModel(
         if (_uiState.value.state != ConversationState.SHOWING_TARGET &&
             _uiState.value.state != ConversationState.RETRY &&
             _uiState.value.state != ConversationState.FEEDBACK) return
+
+        speakJob?.cancel()
+        textToSpeech.stop()
 
         _uiState.update {
             it.copy(
@@ -491,8 +497,11 @@ class ConversationViewModel(
                 }
             }
 
+            pendingNextTarget = nextTarget
+
             _uiState.update {
                 it.copy(
+                    state = ConversationState.OWL_SPEAKING,
                     history = currentHistory,
                     correctionMessage = null,
                     error = null,
@@ -505,7 +514,7 @@ class ConversationViewModel(
                     isMilestoneCelebration = isMilestone,
                     milestoneBadge = if (isMilestone) "Milestone $milestoneLvl" else null,
                     milestoneBonusXp = bonusXp,
-                    currentTarget = nextTarget
+                    currentTarget = null
                 )
             }
 
@@ -526,10 +535,19 @@ class ConversationViewModel(
             speakJob?.cancel()
             speakJob = viewModelScope.launch {
                 _uiState.update { it.copy(state = ConversationState.OWL_SPEAKING) }
-                textToSpeech.speak(reply.text, activeLanguageCode, false)
-                delay(2200)
+                // Wait until the Owl finishes speaking its full reply before moving to the next target sentence
+                textToSpeech.speakAndAwait(reply.text, activeLanguageCode, false)
+                delay(350)
+
+                pendingNextTarget = null
+                _uiState.update {
+                    it.copy(
+                        state = ConversationState.OWL_SPEAKING,
+                        currentTarget = nextTarget
+                    )
+                }
+                textToSpeech.speakAndAwait(nextTarget.targetText, activeLanguageCode, _uiState.value.slowMode)
                 _uiState.update { it.copy(state = ConversationState.SHOWING_TARGET) }
-                speakCurrentTarget()
             }
         } else {
             // Understood is false (Needs practice / correction)
@@ -545,7 +563,7 @@ class ConversationViewModel(
 
                 speakJob?.cancel()
                 speakJob = viewModelScope.launch {
-                    textToSpeech.speak(correction.text, activeLanguageCode, false)
+                    textToSpeech.speakAndAwait(correction.text, activeLanguageCode, false)
                 }
             } else {
                 _uiState.update {
@@ -585,6 +603,9 @@ class ConversationViewModel(
      * Resets conversation checkpoint to Turn 1 (Fresh start).
      */
     fun resetConversation() {
+        speakJob?.cancel()
+        textToSpeech.stop()
+        pendingNextTarget = null
         _uiState.update { it.copy(state = ConversationState.INITIALIZING) }
         checkpointManager.clearCheckpoint(activeLanguageCode)
         usedSentences.clear()
@@ -666,7 +687,7 @@ class ConversationViewModel(
                 milestoneLevel = state.milestoneLevel,
                 turnsUntilNextMilestone = state.turnsUntilNextMilestone,
                 currentTopic = state.currentTopic,
-                target = state.currentTarget,
+                target = state.currentTarget ?: pendingNextTarget,
                 history = state.history,
                 usedSentences = usedSentences.toList(),
                 score = state.score,
