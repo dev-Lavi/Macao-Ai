@@ -1,379 +1,386 @@
-# MacaoAI — AI-Powered Conversational Language Learning App (Android)
+<div align="center">
+
+<img src="docs/assets/banner.svg" alt="MacaoAI banner — Macao the owl beside the wordmark and the tagline: speak a new language before you land." width="100%">
+
+# MacaoAI 🦉
+
+**Speak a new language before you land.**
+
+A voice-first AI language tutor for Android. Twenty languages, real conversations with Macao the owl, gentle corrections — and not a single multiple-choice tap in sight.
 
 [![Platform](https://img.shields.io/badge/Platform-Android-3DDC84?logo=android&logoColor=white)](https://developer.android.com)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.2.10-7F52FF?logo=kotlin&logoColor=white)](https://kotlinlang.org)
 [![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?logo=jetpackcompose&logoColor=white)](https://developer.android.com/jetpack/compose)
-[![Min SDK](https://img.shields.io/badge/Min%20SDK-24%20(Android%207.0)-blue)](https://developer.android.com/about/versions/nougat)
-[![Target SDK](https://img.shields.io/badge/Target%20SDK-37-blue)](https://developer.android.com)
-[![Languages](https://img.shields.io/badge/Supported%20Languages-20-orange)](#supported-languages-20-global-languages)
+[![Gemini](https://img.shields.io/badge/AI-Google%20Gemini-8E75B2?logo=googlegemini&logoColor=white)](https://ai.google.dev)
+[![Firebase](https://img.shields.io/badge/Backend-Firebase-FFCA28?logo=firebase&logoColor=black)](https://firebase.google.com)
+<br>
+[![Languages](https://img.shields.io/badge/Languages-20-E8572A)](#languages)
+[![Min SDK](https://img.shields.io/badge/Min%20SDK-24%20%C2%B7%20Android%207.0-blue)](https://developer.android.com/about/versions/nougat)
+[![Build](https://img.shields.io/badge/Build-assembleDebug-4CAF50)](#quick-start)
+[![License](https://img.shields.io/badge/License-All%20rights%20reserved-lightgrey)](#license)
 
-**MacaoAI** is a voice-first, AI-powered Android language learning platform built with **Kotlin** and **Jetpack Compose**. Designed around real-world speaking fluency rather than passive tapping, MacaoAI combines an **infinite AI voice conversation tutor** (powered by Google Gemini), **immersive real-world situation missions**, a **gamified learning path**, **streaks & fluency analytics**, **global leaderboards**, and **CEFR proficiency tracking** across **20 languages**.
+[![Download the Android build](https://img.shields.io/badge/Download-Android%20build-E8572A?logo=googledrive&logoColor=white)](https://drive.google.com/drive/folders/1KP5S5Tz6LfRE7uN5G0Ezn4PrqnNqLHgZ)
+[Quick start](#quick-start) · [Features](#features) · [Tech stack](#tech-stack) · [Contributing](#contributing)
 
----
+</div>
 
-## Table of Contents
+MacaoAI is an Android app built with **Kotlin** and **Jetpack Compose**, backed by a **Node.js + Express** API, **Firebase**, and **Google Gemini**. It replaces tap-the-right-answer drills with a speaking loop: you talk, Macao listens, scores your pronunciation, corrects you kindly, and keeps the conversation going — for fifteen topics, across twenty languages, from A1 to C2.
 
-1. [What Makes MacaoAI Unique](#1-what-makes-macaoai-unique)
-2. [Core Features & User Journey](#2-core-features--user-journey)
-   - [Authentication & Personalized Onboarding](#21-authentication--personalized-onboarding)
-   - [Home: Gamified Learning Path & Vocabulary Practice](#22-home-gamified-learning-path--vocabulary-practice)
-   - [Immersive Real-World Situation Missions](#23-immersive-real-world-situation-missions)
-   - [AI Talk: Infinite Voice Conversation Tutor](#24-ai-talk-infinite-voice-conversation-tutor)
-   - [Leaderboards: Global & Timeframe Rankings](#25-leaderboards-global--timeframe-rankings)
-   - [Streaks & Fluency Analytics](#26-streaks--fluency-analytics)
-   - [Profile, CEFR Proficiency & Account Management](#27-profile-cefr-proficiency--account-management)
-3. [Supported Languages (20 Global Languages)](#3-supported-languages-20-global-languages)
-4. [System Architecture & Engineering Highlights](#4-system-architecture--engineering-highlights)
-5. [Tech Stack & Dependencies](#5-tech-stack--dependencies)
-6. [Design System & Visual Identity](#6-design-system--visual-identity)
-7. [Project Structure](#7-project-structure)
-8. [Backend API Integration Overview](#8-backend-api-integration-overview)
-9. [Getting Started & Local Development](#9-getting-started--local-development)
-10. [Testing & Verification](#10-testing--verification)
+<a name="why"></a>
 
----
+## 🧭 Why MacaoAI?
 
-## 1. What Makes MacaoAI Unique
+Most apps teach you to *recognise* a language. Trips, interviews and awkward pharmacy counters ask you to *produce* it.
 
-Most language apps trap learners in repetitive multiple-choice drills. MacaoAI is engineered from the ground up for **active speaking and listening confidence**:
+| The usual language app | MacaoAI |
+| :--- | :--- |
+| Rewards tapping the right tile | **Voice-first loop** — ASR listens, pronunciation is scored, TTS replies in a native voice |
+| Scripted dialogues that repeat by day three | **Infinite AI conversation** across a 15-topic curriculum with anti-repetition memory |
+| Classroom phrases with no context | **Situation missions** set in Haneda Airport, Ryokan Sakura and Matsumoto Kiyoshi |
+| Red X's and lost hearts | **Gentle corrections**, retry support and a 0.75× slow-mode replay |
+| A meaningless XP counter | **CEFR A1–C2 tracking** plus a four-axis fluency score |
+| Progress erased when the app closes | **Checkpoints** saved to Firestore *and* locally, resumable turn by turn |
+| Quitting in week one | **Streaks, freezes, weekly momentum and global leaderboards** |
 
-- **Voice-First Learning Loop:** Real-time Automatic Speech Recognition (ASR) with partial transcripts and native-voice Text-to-Speech (TTS) across 20 languages, including slow-speed (`0.75x`) playback and script/romanization dual matching.
-- **Infinite, Non-Repeating AI Conversations:** Learners speak turn-by-turn with **Macao the Owl** across a structured 15-topic curriculum with anti-repetition memory, gentle contextual corrections, milestone rewards, and automatic cloud/local checkpoint resumption.
-- **Real-World Situation Missions:** Interactive 5-step travel simulations (**Airport Arrival**, **Hotel Check-In**, **Pharmacy Counter**) localized to authentic regional contexts (e.g., Haneda Airport in Tokyo, Ryokan Sakura, Matsumoto Kiyoshi).
-- **Production-Grade Resilience:** Built with primary/backup cloud backend failover, hybrid on-device + cloud ASR fallback, local + cloud checkpoint synchronization, and defensive analytics sanitization.
+<br>
 
----
+<a name="showcase"></a>
 
-## 2. Core Features & User Journey
+## 🎬 A look at the app
 
-The application flows cleanly through four root destinations (`AppScreen`): **Splash** → **Onboarding & Auth** → **5-Step Profile Setup** → **MainApp** (featuring a floating pill-shaped 5-tab `BottomNavBar`: **Home**, **AI Talk**, **Leaderboard**, **Streaks**, **Profile**).
+<div align="center">
 
-### 2.1. Authentication & Personalized Onboarding
-- **Multi-Provider Authentication (`auth/`):**
-  - **Email & Password** sign-up, sign-in, and password reset via Firebase Authentication.
-  - **Google Sign-In** using AndroidX **Credential Manager** & Google ID (`GetSignInWithGoogleOption`).
-  - **OTP Verification Flow** (`OtpSetupScreen`, `EnterOtpScreen`).
-- **5-Step Profile Setup (`onboarding/ui/ProfileSetupFlow.kt`):**
-  1. **Native Language Picker** (searchable across all 20 languages).
-  2. **Target Learning Language Picker** (with native script & country flag).
-  3. **Current Proficiency Assessment** (Beginner to Advanced).
-  4. **Learning Motivation** (Travel, Career, Culture, Study, etc.).
-  5. **Age Group Selection** (persists profile to Firestore/Backend).
-  6. **Animated Curriculum Compilation** (`CompilingDataScreen` → `AllSetScreen`) before entering the main learning experience.
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <img src="docs/assets/hero-owl.png" alt="Macao the owl wearing sky-blue headphones, ready for a conversation" width="300">
+      <br>
+      <strong>AI Talk</strong>
+      <br>
+      <sub>Talk out loud with an endlessly patient tutor</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/assets/mission-owl.png" alt="Macao the owl with a suitcase and boarding pass, heading to the airport mission" width="300">
+      <br>
+      <strong>Situation Missions</strong>
+      <br>
+      <sub>Five-step roleplay for the moments that matter</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/assets/analytics-owl.png" alt="Macao the owl reviewing a rising progress chart" width="300">
+      <br>
+      <strong>Fluency Analytics</strong>
+      <br>
+      <sub>Accuracy, speaking, vocabulary and consistency</sub>
+    </td>
+  </tr>
+</table>
 
-### 2.2. Home: Gamified Learning Path & Vocabulary Practice
-- **S-Curve Learning Map (`HomeScreen.kt`, `LearningMapScreen.kt`):**
-  - Visual island stages representing `COMPLETED`, `CURRENT`, and `LOCKED` levels along a winding path with interactive decorations (stars, chests, lightning, coins) and the user's avatar marker.
-  - Server-driven progression rules (`POST /api/v1/progress/unlock`) verifying completed lesson thresholds and average accuracy scores before unlocking subsequent levels.
-- **Interactive Speaking & Vocabulary Lessons (`LessonPracticeScreen.kt`, `LevelIntroScreen.kt`, `LessonCompleteScreen.kt`):**
-  - Displays target word/phrase, romanization/pronunciation guide, translation, part of speech, and contextual example sentences.
-  - Microphone capture evaluates spoken pronunciation (`IDLE` → `LISTENING` → `PROCESSING` → `CORRECT` / `INCORRECT`), awarding XP and updating daily streaks upon completion.
+</div>
 
-### 2.3. Immersive Real-World Situation Missions
-Implemented in `SituationMissionScreen.kt` and `SituationModel.kt`, Situation Missions immerse learners in high-value travel scenarios (**Mission 1: Airport Arrival**, **Mission 2: Hotel Check-In**, **Mission 3: Pharmacy Counter**) through a unified 5-step workflow:
+<div align="center">
 
-1. **Step 1 — Scene Intro & Audio Comprehension (`MissionSceneStep`):**
-   - Scenario hero artwork (including localized Tokyo Haneda departure lounge art `airport_tokyo.jpg`, hotel reception, and pharmacy counter).
-   - **"Listen Scene"** plays native-language audio (e.g., Tokyo gate announcement `"東京行きは24番ゲートからです。"`).
-   - Contextual prompts (`ANNOUNCED GATE`, `SELECT YOUR GREETING`, `DESCRIBE YOUR SYMPTOMS`) with bilingual target-script + English translation cards. Tapping any card plays clean native TTS pronunciation.
-2. **Step 2 — Place & Sign Pronunciation Practice (`MissionPronunciationStep`):**
-   - Teaches essential local signage (e.g., *Airport, Railway Station, Bus Stop, Departures, Baggage Claim*).
-   - Validates spoken attempts against both the native script and parenthetical romanization (`validateBeginnerSpeech`).
-3. **Step 3 — Interactive Verification Grid (`MissionVerificationStep`):**
-   - Visual grid where the host (*Flight Attendant*, *Concierge*, or *Pharmacist*) requests required documents or items (passport, headphones, room key, medication).
-4. **Step 4 — Real-World Speaking Challenge (`MissionSpeakingStep`):**
-   - Final roleplay challenge requiring the learner to speak a practical phrase (e.g., ordering coffee `"コーヒーをお願いします"`, requesting a room key, or asking for headache relief).
-5. **Step 5 — Mission Accomplished Summary (`MissionCompleteStep`):**
-   - Displays XP earned, accuracy score, star rating, acquired vocabulary/skills checklist, and a **Cultural Tip** specific to the destination country. Syncs completion state to the backend (`POST /api/v1/situations/missions/{missionId}/complete`).
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <img src="docs/assets/preview-ai-talk.svg" alt="AI Talk screen mockup: a Japanese conversation, a 92 pronunciation score and a gentle correction about the particle へ." width="300">
+      <br>
+      <sub><strong>AI Talk</strong> — live transcript, score, correction, slow mode</sub>
+    </td>
+    <td align="center" width="50%">
+      <img src="docs/assets/preview-progress.svg" alt="Progress screen mockup: CEFR A2 badge, 78 out of 100 fluency score, four fluency bars, a 12-day streak and a 35-day activity heatmap." width="300">
+      <br>
+      <sub><strong>Progress</strong> — CEFR level, fluency axes, streak and heatmap</sub>
+    </td>
+  </tr>
+</table>
 
-### 2.4. AI Talk: Infinite Voice Conversation Tutor
-Implemented across `ConversationScreen.kt`, `ConversationViewModel.kt`, `ConversationCurriculumManager.kt`, and `ConversationCheckpointManager.kt`:
+<sub>UI mockups — sample learner data.</sub>
 
-- **Continuous Voice Dialogue with Macao the Owl:**
-  - Powered by Google Gemini on the backend with anti-repetition prompt engineering and a synchronized **15-turn multi-topic progression bank** across all 20 languages:
-    - *Milestone 1 (Turns 1–5):* Introduction → Origin → Occupation → Hobbies → Music
-    - *Milestone 2 (Turns 6–10):* Food → Drinks → Weather → Daily Routine → Travel
-    - *Milestone 3 (Turns 11–15):* Weekend → Studies → Pets → Sports → Future Goals
-- **Real-Time Speech Evaluation & Coaching:**
-  - Streams live partial speech recognition results as the user speaks.
-  - Evaluates understanding and pronunciation accuracy (`0–100` score), offers gentle native corrections (`correction`) with retry support (`shouldRetry`), and replies naturally in character (`owlReply`) with text, romanization, and English meaning.
-- **Persistent Checkpoints & Resumption:**
-  - Automatically saves checkpoints after every turn to both **Firestore** (`GET /api/v1/conversation/checkpoint`) and **local storage** (`ConversationCheckpointManager`), tracking `currentTurn`, `milestoneLevel`, `recentHistory`, `usedSentences`, `accumulatedXp`, and `userMemory`.
-  - Users can seamlessly resume an ongoing conversation across app restarts or trigger a clean reset (`POST /api/v1/conversation/reset`).
-- **Accessible Audio Controls:**
-  - Supports normal (`1.0x`) and **Slow Mode** (`0.75x`) TTS playback, automatically stripping parenthetical romanization so the TTS engine pronounces only pure native script.
+</div>
 
-### 2.5. Leaderboards: Global & Timeframe Rankings
-Implemented in `LeaderboardScreen.kt`, `LeaderboardViewModel.kt`, and `LeaderboardRepository.kt`:
+<a name="features"></a>
 
-- **Timeframe Filtering:** Switch seamlessly between **Today**, **This Week**, and **All Time** (`GET /api/v1/leaderboard?timeframe=...`).
-- **Top-3 Podium & Ranked List:** Features a podium showcase for the top 3 learners alongside a scrollable ranked list displaying avatars, country flags, XP points, and dynamic rank movement badges (`rankChange` up/down arrows).
-- **Current User Pinning:** Highlights the signed-in user's standing and rank delta even when outside the top slots.
+## ✨ Key features
 
-### 2.6. Streaks & Fluency Analytics
-Implemented in `AnalyticsScreen.kt`, `AnalyticsViewModel.kt`, `AnalyticsRepository.kt`, and `AnalyticsSanitizer.kt`:
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/assets/icon-mic.svg" alt="" width="34">
+      <h3>AI Talk with Macao</h3>
+      <p>Infinite, non-repeating voice conversation powered by Gemini. Live partial transcripts, a 0–100 pronunciation score, gentle contextual fixes and replies in the target language with romanisation and English meaning.</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/assets/icon-plane.svg" alt="" width="34">
+      <h3>Situation Missions</h3>
+      <p>Five steps per mission: listen to the scene, learn the signage, verify documents, speak the challenge, collect XP and a cultural tip. Airport arrival, hotel check-in and the pharmacy counter.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/assets/icon-sparkle.svg" alt="" width="34">
+      <h3>Pronunciation coaching</h3>
+      <p>Hybrid on-device and cloud speech recognition, validated against native script and romanisation. Slow mode drops TTS to 0.75× and strips romanisation so you hear pure pronunciation.</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/assets/icon-map.svg" alt="" width="34">
+      <h3>Gamified learning path</h3>
+      <p>A winding island map of completed, current and locked stages with stars, chests and boss levels. Unlocks are evaluated server-side against completed lessons and average accuracy.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/assets/icon-chart.svg" alt="" width="34">
+      <h3>Streaks &amp; fluency analytics</h3>
+      <p>Current and longest streak, yearly active days, streak freezes, a 35-day heatmap, weekly momentum bars and a four-axis fluency score — all timezone-aware.</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/assets/icon-trophy.svg" alt="" width="34">
+      <h3>Global leaderboards</h3>
+      <p>Today, this week and all-time rankings with a top-three podium, rank movement deltas, country flags, and the signed-in learner pinned even outside the top slots.</p>
+    </td>
+  </tr>
+</table>
 
-- **Date Strip & Weekly Activity:** Timezone-aware (`tzOffset`) calendar strip tracking daily study completion and daily XP.
-- **Streak Engine:** Tracks **Current Streak**, **Longest Streak**, **Yearly Active Days** (out of 365), **Streak Freezes**, and a multi-week **Activity Heatmap**.
-- **Hero Metrics:** Aggregates Total XP, Lessons Completed, Minutes Studied, and Points.
-- **Weekly Progress Chart:** Normalized bar chart (`weeklyBars`) showing momentum status (`Not Started`, `Improving`, etc.).
-- **4-Axis Fluency Score:** Composite fluency score and level (`Beginner` → `Fluent`) broken down across:
-  1. **Accuracy**
-  2. **Speaking**
-  3. **Vocabulary**
-  4. **Consistency**
+<details>
+<summary><strong>Everything else that ships in v1</strong></summary>
 
-### 2.7. Profile, CEFR Proficiency & Account Management
-Implemented in `ProfileScreen.kt`, `AccountScreen.kt`, `AccountSettingsScreen.kt`, `ProfileViewModel.kt`, and `ProfileRepository.kt`:
+<br>
 
-- **CEFR Proficiency Dashboard:** Tracks learner level (`A1`–`C2`) with granular percentages for:
-  - **Speaking Accuracy**
-  - **Pronunciation Accuracy**
-  - **Vocabulary Retention Rate**
-  - **Error Rate** (`totalErrors / totalAttempts`)
-- **Achievements & Insights:** Displays **Strongest Topics**, **Medals** (Gold, Silver, Bronze), **Certifications**, and an **XP History** trend chart.
-- **Cloudinary Avatar Management:** Pick a photo from device storage and upload via `MultipartBody.Part` (`POST /api/v1/users/profile-image`) or remove it (`DELETE /api/v1/users/profile-image`), rendered with **Coil**.
-- **Dynamic Language Switching & Account Settings:** Switch active learning language anytime (instantly updating ASR/TTS locales, curriculum, missions, and analytics), update display profile, sign out, or permanently delete account (`DELETE /api/v1/users/me`).
+- **20 languages** with native script, romanisation and right-to-left support for Arabic.
+- **CEFR A1–C2 profile** with speaking accuracy, pronunciation accuracy, vocabulary retention and error rate.
+- **Achievements** — medals, certifications, strongest topics and an XP history chart.
+- **Authentication** — email/password, Google Sign-In via Credential Manager, OTP, password reset.
+- **Account tools** — switch learning language, Cloudinary avatar upload, account deletion.
+- **Resilience** — automatic primary/backup API failover and an analytics sanitiser that guards every chart against partial payloads.
 
----
+</details>
 
-## 3. Supported Languages (20 Global Languages)
+<a name="how-it-works"></a>
 
-All language metadata—including BCP-47 ASR locales, Java TTS locales, RTL flags, arrival cities, airport codes, and localized starter phrases—is centralized in a single source of truth: [`LanguageRegistry.kt`](app/src/main/java/ai/macao/app/data/LanguageRegistry.kt).
+## 🧠 How it works
 
-| # | Code | Language | Native Name | ASR Locale | Arrival City (Mission 1) | RTL |
-|---|---|---|---|---|---|---|
-| 1 | `en` | English | English | `en-US` | New York (`JFK`) | No |
-| 2 | `es` | Spanish | Español | `es-ES` | Madrid (`MAD`) | No |
-| 3 | `ja` | Japanese | 日本語 | `ja-JP` | Tokyo (`HND`) | No |
-| 4 | `fr` | French | Français | `fr-FR` | Paris (`CDG`) | No |
-| 5 | `de` | German | Deutsch | `de-DE` | Berlin / Frankfurt (`BER`/`FRA`) | No |
-| 6 | `it` | Italian | Italiano | `it-IT` | Rome (`FCO`) | No |
-| 7 | `pt` | Portuguese | Português | `pt-BR` | Lisbon / Rio (`LIS`/`GIG`) | No |
-| 8 | `hi` | Hindi | हिन्दी | `hi-IN` | New Delhi (`DEL`) | No |
-| 9 | `ko` | Korean | 한국어 | `ko-KR` | Seoul (`ICN`) | No |
-| 10 | `zh` | Chinese (Mandarin) | 简体中文 | `zh-CN` | Beijing (`PEK`) | No |
-| 11 | `ar` | Arabic | العربية | `ar-SA` | Riyadh (`RUH`) | **Yes** |
-| 12 | `ru` | Russian | Русский | `ru-RU` | Moscow (`SVO`) | No |
-| 13 | `tr` | Turkish | Türkçe | `tr-TR` | Istanbul (`IST`) | No |
-| 14 | `nl` | Dutch | Nederlands | `nl-NL` | Amsterdam (`AMS`) | No |
-| 15 | `vi` | Vietnamese | Tiếng Việt | `vi-VN` | Hanoi (`HAN`) | No |
-| 16 | `id` | Indonesian | Bahasa Indonesia | `id-ID` | Jakarta (`CGK`) | No |
-| 17 | `pl` | Polish | Polski | `pl-PL` | Warsaw (`WAW`) | No |
-| 18 | `sv` | Swedish | Svenska | `sv-SE` | Stockholm (`ARN`) | No |
-| 19 | `el` | Greek | Ελληνικά | `el-GR` | Athens (`ATH`) | No |
-| 20 | `th` | Thai | ภาษาไทย | `th-TH` | Bangkok (`BKK`) | No |
+1. **Pick a language and a level.** A five-step setup captures native language, target language, proficiency, motivation and age group — then compiles your curriculum.
+2. **Talk to Macao.** Hold the mic, speak, and get a score, a correction and a natural reply. Every turn is checkpointed to Firestore and to the device.
+3. **Take it outside.** Run a five-step situation mission, keep the streak alive, and watch the CEFR level and fluency axes move.
 
----
+<a name="tech-stack"></a>
 
-## 4. System Architecture & Engineering Highlights
+## 🛠 Tech stack
 
-MacaoAI follows **Clean MVVM + Unidirectional Data Flow (UDF)** with reactive `StateFlow` state holders, a dedicated Repository/DTO layer, and a decoupled REST backend.
+| Layer | What we use |
+| :--- | :--- |
+| **Language & UI** | Kotlin `2.2.10` · Jetpack Compose (BOM `2026.02.01`) · Material 3 |
+| **Build** | Android Gradle Plugin `9.1.1` · Gradle version catalog · JDK 11 · min SDK 24, target SDK 37 |
+| **Architecture** | Clean MVVM + unidirectional data flow, Coroutines, `StateFlow`, repository/DTO layer |
+| **Networking** | Retrofit `2.11.0` · OkHttp `4.12.0` · Gson · custom failover + Firebase JWT interceptors |
+| **Backend** | Node.js 18+ · Express `4.19` · Firebase Admin `13.6` · `express-rate-limit` |
+| **Data & identity** | Firebase Authentication · Cloud Firestore · Cloudinary for avatars |
+| **AI** | Google Gemini via `@google/generative-ai`, with anti-repetition prompt memory |
+| **Audio** | Android `SpeechRecognizer` (on-device + cloud fallback) · `TextToSpeech` |
+| **Media & testing** | Coil `2.6.0` · JUnit 4 · Espresso · Compose UI Test |
 
-```mermaid
-flowchart TB
-    subgraph AndroidClient["Android Client (Kotlin + Jetpack Compose)"]
-        UI["Compose UI Screens<br/>(Home, AI Talk, Missions, Leaderboard, Streaks, Profile)"]
-        VM["ViewModels<br/>(StateFlow + Coroutines)"]
-        Audio["Audio Engine<br/>(Hybrid On-Device/Cloud ASR + Locale TTS)"]
-        Repo["Repositories & Sanitizers<br/>(Learning, Conversation, Analytics, Leaderboard, Profile)"]
-        Local["Local Resilience Layer<br/>(ConversationCheckpointManager, LanguageRegistry, SituationModel)"]
-        Net["Retrofit + OkHttp Client<br/>(Failover Interceptor + Firebase JWT Auth Interceptor)"]
-    end
+<details>
+<summary><strong>🎨 Design language — “Mindful Brown”</strong></summary>
 
-    subgraph CloudServices["Cloud Backend & Services"]
-        Auth["Firebase Authentication<br/>(Email/Pass + Google Credential Manager)"]
-        API["Render Node.js + Express REST API<br/>(Primary + Automatic Backup Instance)"]
-        Gemini["Google Gemini AI<br/>(Turn Evaluation, Corrections & Owl Replies)"]
-        DB["Cloud Firestore<br/>(Profiles, Progress, Checkpoints, Missions, Curriculum)"]
-        CDN["Cloudinary CDN<br/>(Profile Avatars & Media)"]
-    end
-
-    UI <--> VM
-    UI <--> Audio
-    VM --> Repo
-    Repo --> Local
-    Repo --> Net
-    UI --> Auth
-    Auth -. "Firebase ID Token (Bearer JWT)" .-> Net
-    Net --> API
-    API --> Gemini
-    API --> DB
-    API --> CDN
-```
-
-### Senior Engineering Highlights
-1. **Automatic Primary/Backup API Failover (`MacaoApiClient.kt`):**
-   - A custom OkHttp `failoverInterceptor` transparently detects network failures (`IOException`) as well as cloud suspension/rate-limit codes (`502`, `503`, `429`) and automatically retries the request against a secondary Render backend instance—eliminating downtime during free-tier spin-downs or traffic spikes.
-2. **Zero-Friction Firebase JWT Injection (`authInterceptor`):**
-   - Synchronously attaches cached, auto-refreshed `Authorization: Bearer <Firebase_ID_Token>` headers on OkHttp background threads so every repository call stays clean and authenticated.
-3. **Hybrid On-Device + Cloud Speech Recognition (`SpeechRecognizerManager.kt`):**
-   - Automatically prefers Android 13+ (`API 33+`) on-device `SpeechRecognizer` for low-latency privacy, and seamlessly falls back to standard cloud speech recognition if an offline language pack is missing or encounters error codes `12/13/14/ERROR_CLIENT`.
-4. **Smart TTS Sanitization (`TextToSpeechManager.kt`):**
-   - Strips parenthetical romanization (`text.substringBefore("(")`) prior to synthesis and queues utterances if invoked while the TTS engine is still initializing, preventing dropped audio or garbled pronunciation.
-5. **Defensive Client-Side Analytics Sanitization (`AnalyticsSanitizer.kt`):**
-   - Normalizes zero-states for first-time learners and guards UI charts/heatmaps against malformed or partial backend payloads.
-6. **Single-Source Language Routing (`LanguageRegistry.kt`):**
-   - Eliminates scattered `when` blocks across the codebase by normalizing arbitrary codes (`"ja"`, `"ja-JP"`, `"ja_JP"`, `"Japanese"`) into strongly typed `LanguageConfig` instances.
-
----
-
-## 5. Tech Stack & Dependencies
-
-| Category | Technology / Library | Version |
-|---|---|---|
-| **Language** | Kotlin | `2.2.10` |
-| **UI Toolkit** | Jetpack Compose + Material 3 (Compose BOM) | `2026.02.01` |
-| **Build System** | Android Gradle Plugin (AGP) / Gradle Version Catalog | `9.1.1` / `Java 11` |
-| **SDK Targets** | Min SDK `24` (Android 7.0) • Compile/Target SDK `37` | Android 7.0 – 16+ |
-| **Architecture** | MVVM, Lifecycle ViewModel Compose, Coroutines, `StateFlow` | `2.10.0` |
-| **Authentication** | Firebase Auth (`firebase-bom`), AndroidX Credential Manager, Google ID | `33.10.0` / `1.3.0` / `1.1.1` |
-| **Database** | Cloud Firestore (via Firebase SDK & Backend REST API) | `33.10.0` |
-| **Networking** | Retrofit 2, OkHttp 4, Logging Interceptor, Gson Converter | `2.11.0` / `4.12.0` |
-| **Image Loading** | Coil Compose | `2.6.0` |
-| **Speech / Audio** | Android `SpeechRecognizer` (On-Device & Cloud) + `TextToSpeech` | Native Android API |
-| **Testing** | JUnit 4, AndroidX JUnit, Espresso, Compose UI Test | `4.13.2` / `1.3.0` / `3.7.0` |
-
----
-
-## 6. Design System & Visual Identity
-
-MacaoAI is crafted with a calm, distraction-free aesthetic built around the **"Mindful Brown"** palette (`theme/Color.kt`, `theme/Type.kt`, `theme/Theme.kt`):
+<br>
 
 | Token | Hex | Role |
-|---|---|---|
-| `AppBackground` | `#F7F4F2` | Warm off-white page/scaffold canvas |
-| `MindfulBrown` | `#5C3D2E` | Primary brand color, active cards, typography (`80%` / `60%` / `40%` / `10%` opacity scale) |
-| `OrangeAccent` | `#E8572A` | Primary CTAs, active nav highlights, recording indicators |
-| `GoldAccent` | `#FFBF00` | Checkpoints, milestones, streak crowns, star rewards |
-| `PurpleLevel` | `#9B59B6` → `#6C3483` | Active learning stage gradient nodes |
+| :--- | :--- | :--- |
+| `AppBackground` | `#F7F4F2` | Warm paper canvas |
+| `MindfulBrown` | `#5C3D2E` | Brand, headlines, primary buttons |
+| `OrangeAccent` | `#E8572A` | CTAs, recording state, highlights |
+| `GoldAccent` | `#FFBF00` | XP, checkpoints, streaks |
+| `PurpleLevel` | `#9B59B6` → `#6C3483` | Active learning nodes |
+| `Sky` | `#2E86DE` | The blue dot on the “i”, audio accents |
 
-- **Typography:** Custom `ClashGrotesk` display font family paired with clean body typography (`androidx.compose.ui.text.googlefonts`).
-- **Mascot System:** Expressive **Macao the Owl** illustrations (`owl_celebrate`, `owl_headphone`, `owl_reading`, `owl_clap`, `owl_meditate`, `owl_fly`, `owl_win`, etc.) providing warm emotional feedback across lessons, milestones, and empty states.
-- **Layout & Accessibility:** Edge-to-edge rendering (`enableEdgeToEdge()`), system bar insets padding, and RTL layout support (`android:supportsRtl="true"`).
+Typography pairs **Clash Grotesk** for display with **Inter** for UI text. Cards use 20–28dp radii, the bottom navigation is a floating 40dp pill, and the mascot appears wherever the app needs to be encouraging rather than loud.
 
----
+</details>
 
-## 7. Project Structure
+<a name="quick-start"></a>
+
+## 🚀 Quick start
+
+**Prerequisites**
+
+- Android Studio Ladybug / Meerkat or newer (AGP `9.1.1`, Kotlin `2.2.10`)
+- JDK 11+
+- An Android device or emulator on **Android 7.0 (API 24)+** with Google Play Services and a microphone
+
+```bash
+# 1. Clone
+git clone https://github.com/dev-Lavi/Macao-Ai.git
+cd Macao-Ai
+
+# 2. Open the project in Android Studio and let Gradle sync finish
+#    (or keep going on the command line)
+
+# 3. Build a debug APK
+./gradlew assembleDebug          # macOS / Linux
+.\gradlew.bat assembleDebug      # Windows
+```
+
+The APK lands in `app/build/outputs/apk/debug/`. You can also hit **Run ▶** in Android Studio.
+
+<details>
+<summary><strong>🔥 Firebase setup (required for auth &amp; Firestore)</strong></summary>
+
+<br>
+
+1. Create a Firebase project with **Authentication** (Email/Password + Google) and **Cloud Firestore** enabled.
+2. Download `google-services.json` from the Firebase console.
+3. Drop it at `app/google-services.json` — the Google Services Gradle plugin picks it up automatically.
+
+Without this file the app compiles but sign-in and every cloud-backed screen will fail.
+
+</details>
+
+<details>
+<summary><strong>🔌 Pointing the app at a local API</strong></summary>
+
+<br>
+
+The client talks to the companion Express API and fails over automatically to a backup instance. To use a local server instead, edit `app/src/main/java/ai/macao/app/data/network/MacaoApiClient.kt`:
+
+```kotlin
+// Android emulator reaches the host machine on 10.0.2.2
+private const val BASE_URL = "http://10.0.2.2:10000/api/v1/"
+```
+
+Start that API on port `10000`, and make sure `/health` responds before launching the app. All endpoints expect `Authorization: Bearer <Firebase ID token>` apart from the health check.
+
+</details>
+
+<details>
+<summary><strong>🎙️ Device permissions</strong></summary>
+
+<br>
+
+| Permission | Why |
+| :--- | :--- |
+| `INTERNET` | REST API, Firebase Auth, Gemini, Cloudinary |
+| `RECORD_AUDIO` | Runtime-requested for lessons, missions and AI Talk |
+
+Deny the microphone and browsing still works — but nothing that depends on a voice will.
+
+</details>
+
+<a name="testing"></a>
+
+## 🧪 Testing
+
+```bash
+# JVM unit tests — analytics sanitiser, zero states, proficiency models, DTOs
+./gradlew testDebugUnitTest          # macOS / Linux
+.\gradlew.bat testDebugUnitTest      # Windows
+
+# Instrumented UI tests — needs a connected device or emulator
+./gradlew connectedDebugAndroidTest
+```
+
+<a name="languages"></a>
+
+## 🌍 Languages
+
+Twenty languages, each with its own ASR locale, TTS voice, arrival city and starter phrases — all from one source of truth in [`LanguageRegistry.kt`](app/src/main/java/ai/macao/app/data/LanguageRegistry.kt).
+
+<details>
+<summary><strong>See all 20</strong></summary>
+
+<br>
+
+| Language | Native name | ASR locale | Mission arrival city | RTL |
+| :--- | :--- | :--- | :--- | :---: |
+| English | English | `en-US` | New York (JFK) | — |
+| Spanish | Español | `es-ES` | Madrid (MAD) | — |
+| Japanese | 日本語 | `ja-JP` | Tokyo (HND) | — |
+| French | Français | `fr-FR` | Paris (CDG) | — |
+| German | Deutsch | `de-DE` | Berlin / Frankfurt (BER / FRA) | — |
+| Italian | Italiano | `it-IT` | Rome (FCO) | — |
+| Portuguese | Português | `pt-BR` | Lisbon / Rio (LIS / GIG) | — |
+| Hindi | हिन्दी | `hi-IN` | New Delhi (DEL) | — |
+| Korean | 한국어 | `ko-KR` | Seoul (ICN) | — |
+| Chinese (Mandarin) | 简体中文 | `zh-CN` | Beijing (PEK) | — |
+| Arabic | العربية | `ar-SA` | Riyadh (RUH) | ✅ |
+| Russian | Русский | `ru-RU` | Moscow (SVO) | — |
+| Turkish | Türkçe | `tr-TR` | Istanbul (IST) | — |
+| Dutch | Nederlands | `nl-NL` | Amsterdam (AMS) | — |
+| Vietnamese | Tiếng Việt | `vi-VN` | Hanoi (HAN) | — |
+| Indonesian | Bahasa Indonesia | `id-ID` | Jakarta (CGK) | — |
+| Polish | Polski | `pl-PL` | Warsaw (WAW) | — |
+| Swedish | Svenska | `sv-SE` | Stockholm (ARN) | — |
+| Greek | Ελληνικά | `el-GR` | Athens (ATH) | — |
+| Thai | ภาษาไทย | `th-TH` | Bangkok (BKK) | — |
+
+</details>
+
+<a name="project-structure"></a>
+
+## 🗂 Project structure
 
 ```text
 MacaoAI/
 ├── app/
-│   ├── build.gradle.kts                     # Module build config & dependencies
+│   ├── build.gradle.kts                 # Module config, SDK targets, dependencies
 │   └── src/
 │       ├── main/
-│       │   ├── AndroidManifest.xml          # Permissions (RECORD_AUDIO, INTERNET) & RTL support
-│       │   ├── res/                         # Drawables (Owl mascots, airport_tokyo.jpg, icons), fonts, XML
+│       │   ├── AndroidManifest.xml      # INTERNET + RECORD_AUDIO, RTL support
+│       │   ├── res/drawable/            # Owl mascots, mission art, vocabulary objects
 │       │   └── java/ai/macao/app/
-│       │       ├── MainActivity.kt          # Root app router (Splash → Onboarding → Setup → MainApp)
-│       │       ├── auth/                    # FirebaseAuthHelper, SignIn, SignUp, OTP, AuthFlow
+│       │       ├── MainActivity.kt      # Splash → onboarding → setup → main app
+│       │       ├── auth/                # Firebase auth, Google Sign-In, OTP flows
 │       │       ├── data/
-│       │       │   ├── LanguageRegistry.kt  # Single source of truth for all 20 languages
-│       │       │   ├── network/             # MacaoApiClient (Failover + Auth), MacaoApiService, DTOs
-│       │       │   └── repository/          # Learning, Analytics (+Sanitizer), Leaderboard, Profile, Checkpoints
+│       │       │   ├── LanguageRegistry.kt   # Single source of truth for 20 languages
+│       │       │   ├── network/              # Retrofit client, failover, DTOs
+│       │       │   └── repository/            # Learning, analytics, leaderboard, profile
 │       │       ├── home/
-│       │       │   ├── HomeScreen.kt        # Main learning map & tab container
-│       │       │   ├── BottomNavBar.kt      # Floating 5-tab pill navigation bar
-│       │       │   ├── ConversationScreen.kt# Infinite AI voice tutor UI
-│       │       │   ├── SituationMissionScreen.kt # 5-step travel mission engine
-│       │       │   ├── LessonPracticeScreen.kt   # Speech & vocabulary drills
-│       │       │   ├── LeaderboardScreen.kt # Podium & ranked leaderboard UI
-│       │       │   ├── AnalyticsScreen.kt   # Streaks, heatmap, weekly bars & fluency UI
-│       │       │   ├── ProfileScreen.kt     # CEFR proficiency, medals, XP history, avatar
-│       │       │   ├── AccountScreen.kt / AccountSettingsScreen.kt
-│       │       │   ├── audio/               # SpeechRecognizerManager & TextToSpeechManager
-│       │       │   ├── data/                # SituationModel, StageModel, ConversationCurriculumManager
-│       │       │   └── viewmodel/           # Learning, Conversation, Analytics, Leaderboard, Profile VMs
-│       │       ├── onboarding/              # SplashScreen, OnboardingScreen, ProfileSetupFlow, FirestoreService
-│       │       └── theme/                   # Mindful Brown Color, Typography, Theme
-│       ├── test/java/ai/macao/app/          # Unit tests (AnalyticsUnitTest, ProfileUnitTest)
-│       └── androidTest/                     # Instrumented Compose & Espresso tests
-├── documentation/                           # Feature design specs (authentication.md, streaks.md)
-├── gradle/libs.versions.toml                # Centralized dependency version catalog
-└── build.gradle.kts                         # Root Gradle configuration
+│       │       │   ├── HomeScreen.kt          # Learning map + tab container
+│       │       │   ├── ConversationScreen.kt  # AI Talk voice loop
+│       │       │   ├── SituationMissionScreen.kt
+│       │       │   ├── LessonPracticeScreen.kt
+│       │       │   ├── LeaderboardScreen.kt
+│       │       │   ├── AnalyticsScreen.kt
+│       │       │   ├── ProfileScreen.kt
+│       │       │   ├── audio/                 # SpeechRecognizer + TextToSpeech
+│       │       │   └── viewmodel/             # Feature view models
+│       │       ├── onboarding/          # Splash, onboarding, 5-step profile setup
+│       │       └── theme/               # Colors, type, shapes
+│       ├── test/                        # JVM unit tests
+│       └── androidTest/                 # Compose + Espresso UI tests
+├── docs/assets/                         # README banner, icons, illustrations, mockups
+├── documentation/                       # Authentication and streaks specs
+├── gradle/libs.versions.toml            # Version catalog
+└── build.gradle.kts                     # Root Gradle config
 ```
 
----
+<a name="contributing"></a>
 
-## 8. Backend API Integration Overview
+## 🤝 Contributing
 
-The Android client communicates with the companion Node.js + Express REST API (`/api/v1/`) defined in [`MacaoApiService.kt`](app/src/main/java/ai/macao/app/data/network/MacaoApiService.kt). All endpoints authenticate via `Authorization: Bearer <Firebase_ID_Token>`.
+Contributions are welcome — bugs, translations, mission scripts and accessibility fixes especially.
 
-| Domain | Endpoints | Purpose |
-|---|---|---|
-| **Users & Profile** | `GET/PATCH/DELETE /users/me`<br>`GET /users/profile-summary`<br>`GET /users/proficiency`<br>`POST/DELETE /users/profile-image` | Profile management, CEFR proficiency metrics, Cloudinary avatar upload/removal |
-| **Analytics & Streaks** | `GET /users/analytics?languageCode=&tzOffset=` | Timezone-aware streaks, activity heatmap, hero metrics, weekly progress, fluency breakdown |
-| **Leaderboard** | `GET /leaderboard?timeframe=&languageCode=&limit=` | Top-3 podium and ranked leaderboard (`today`, `week`, `allTime`) |
-| **Learning & Progress** | `GET /languages`, `GET /languages/{code}/levels`<br>`GET /lessons/{id}`<br>`GET/POST /progress`, `POST /progress/unlock` | 20-language curriculum retrieval, atomic XP/streak updates, level unlock evaluation |
-| **AI Conversation** | `GET /conversation/checkpoint`<br>`POST /conversation/turn`, `POST /conversation/reset`<br>`POST /conversation/start`, `POST /conversation/{id}/turn` | Infinite Gemini voice dialogue, evaluation, anti-repetition memory, checkpoint sync |
-| **Situation Missions** | `GET /situations/missions`, `GET /situations/missions/{id}`<br>`POST /situations/activities/{id}/attempt`<br>`POST /situations/missions/{id}/complete`<br>`GET /situations/missions/user/completed` | Mission catalog, activity scoring, star/XP completion tracking |
+1. Fork the repo and branch from `main`: `git checkout -b feat/short-description`.
+2. Keep changes focused; one concern per pull request.
+3. Match the existing patterns: MVVM + `StateFlow`, repositories for I/O, tokens from the design language above — no off-palette colours.
+4. Run `./gradlew testDebugUnitTest` before pushing. Add a test if you touched analytics math or DTO mapping.
+5. Open the PR with a short description of the problem, the approach and anything you could not verify on a device.
 
----
+Found a security issue? Please email the maintainer instead of opening a public issue.
 
-## 9. Getting Started & Local Development
+<a name="license"></a>
 
-### Prerequisites
-- **Android Studio** Ladybug / Meerkat or newer (supporting AGP `9.1.1` & Kotlin `2.2.10`).
-- **JDK 11** or higher.
-- An Android device or emulator running **Android 7.0 (API 24)+** with Google Play Services and microphone access for voice features.
+## 📄 License
 
-### Setup Steps
+No license file is published for this repository yet, so all rights are reserved. Open an issue if you would like to use the code, the curriculum or the artwork.
 
-1. **Clone the Repository**
-   ```bash
-   git clone <your-repository-url>
-   cd MacaoAI
-   ```
+<div align="center">
 
-2. **Configure Firebase (`google-services.json`)**
-   - Create or connect a Firebase project with **Authentication** (Email/Password & Google Sign-In enabled) and **Cloud Firestore**.
-   - Download `google-services.json` from the Firebase Console and place it inside `MacaoAI/app/google-services.json`.
+<br>
 
-3. **Backend Environment Configuration**
-   - By default, [`MacaoApiClient.kt`](app/src/main/java/ai/macao/app/data/network/MacaoApiClient.kt) connects to the deployed production Render backend with automatic backup failover.
-   - To point to a local Express server running on port `10000` (from an Android Emulator), uncomment the local URL in `MacaoApiClient.kt`:
-     ```kotlin
-     private const val BASE_URL = "http://10.0.2.2:10000/api/v1/"
-     ```
+<img src="docs/assets/logo-owl.svg" alt="Macao the owl" width="72">
 
-4. **Required Device Permissions**
-   - `android.permission.INTERNET` — REST API, Firebase Auth, Gemini AI & Cloudinary media.
-   - `android.permission.RECORD_AUDIO` — Runtime-requested for live speech recognition in Lessons, Situation Missions, and AI Talk.
+<sub>Built for learners who would rather speak.<br>
+Mascot art, illustrations and icons by the MacaoAI project · Clash Grotesk by Fontshare · Inter by Google Fonts</sub>
 
-5. **Build & Run**
-   - Open the `MacaoAI/` folder in Android Studio, allow Gradle sync to complete, and click **Run**, or build from the command line:
-     ```bash
-     # Windows
-     .\gradlew.bat assembleDebug
-
-     # macOS / Linux
-     ./gradlew assembleDebug
-     ```
-
----
-
-## 10. Testing & Verification
-
-Run the JVM unit test suite (covering analytics sanitization, zero-state edge cases, profile proficiency models, and DTO contracts):
-
-```bash
-# Windows
-.\gradlew.bat testDebugUnitTest
-
-# macOS / Linux
-./gradlew testDebugUnitTest
-```
-
-Run instrumented UI tests on a connected device/emulator:
-
-```bash
-.\gradlew.bat connectedDebugAndroidTest
-```
-
----
-
-## Additional Documentation
-
-- [Authentication Flow Spec](documentation/authentication.md)
-- [Streaks & Analytics Spec](documentation/streaks.md)
-- [Backend REST API Architecture](../Backend/README.md)
+</div>
