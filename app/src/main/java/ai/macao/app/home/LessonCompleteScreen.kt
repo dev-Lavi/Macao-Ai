@@ -15,6 +15,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import ai.macao.app.auth.ClashGroteskFontFamily
 
 import androidx.compose.runtime.getValue
@@ -40,6 +41,7 @@ fun LessonCompleteScreen(
     accuracy: Double,
     isSaving: Boolean,
     saveError: String?,
+    languageCode: String = "ja",
     onSaveAndContinue: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -53,6 +55,10 @@ fun LessonCompleteScreen(
         ),
         label = "bounceScale"
     )
+
+    val celebratoryTitle = remember(languageCode) {
+        getCelebratoryPraise(languageCode)
+    }
 
     Box(
         modifier = modifier
@@ -74,7 +80,7 @@ fun LessonCompleteScreen(
             // ── Celebratory Header ──────────────────────────────────────────
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
-                    text = "Subarashii! 🎉",
+                    text = celebratoryTitle,
                     fontFamily = ClashGroteskFontFamily,
                     fontSize = 32.sp,
                     fontWeight = FontWeight.ExtraBold,
@@ -207,5 +213,35 @@ fun LessonCompleteScreen(
                 }
             }
         }
+    }
+}
+
+/**
+ * Returns localized celebratory praise word matching the target language being studied.
+ */
+fun getCelebratoryPraise(languageCode: String): String {
+    val lang = languageCode.lowercase().replace("_", "-").split("-").firstOrNull() ?: languageCode.lowercase()
+    return when {
+        lang.startsWith("ja") || lang == "japanese" -> "Yatta! (やった!) 🎉"
+        lang.startsWith("es") || lang == "spanish" -> "¡Excelente! 🎉"
+        lang.startsWith("vi") || lang == "vietnamese" -> "Tuyệt vời! 🎉"
+        lang.startsWith("fr") || lang == "french" -> "Magnifique ! 🎉"
+        lang.startsWith("de") || lang == "german" -> "Ausgezeichnet! 🎉"
+        lang.startsWith("it") || lang == "italian" -> "Bravissimo! 🎉"
+        lang.startsWith("pt") || lang == "portuguese" -> "Excelente! 🎉"
+        lang.startsWith("hi") || lang == "hindi" -> "Shabash! (शाबाश!) 🎉"
+        lang.startsWith("zh") || lang == "chinese" -> "Tai bang le! (太棒了!) 🎉"
+        lang.startsWith("ko") || lang == "korean" -> "Daebak! (대박!) 🎉"
+        lang.startsWith("ru") || lang == "russian" -> "Otlichno! (Отлично!) 🎉"
+        lang.startsWith("tr") || lang == "turkish" -> "Harika! 🎉"
+        lang.startsWith("nl") || lang == "dutch" -> "Geweldig! 🎉"
+        lang.startsWith("id") || lang == "indonesian" -> "Luar biasa! 🎉"
+        lang.startsWith("pl") || lang == "polish" -> "Wspaniale! 🎉"
+        lang.startsWith("sv") || lang == "swedish" -> "Underbart! 🎉"
+        lang.startsWith("th") || lang == "thai" -> "Yot yiam! (ยอดเยี่ยม!) 🎉"
+        lang.startsWith("ar") || lang == "arabic" -> "Mumtaz! (ممتاز!) 🎉"
+        lang.startsWith("el") || lang == "greek" -> "Bravo! (Μπράβο!) 🎉"
+        lang.startsWith("en") || lang == "english" -> "Awesome! 🎉"
+        else -> "Awesome! 🎉"
     }
 }

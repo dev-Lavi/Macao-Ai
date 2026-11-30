@@ -33,12 +33,18 @@ import androidx.compose.ui.unit.dp
 
 // ─── Home tab enum ────────────────────────────────────────────────────────────
 
-enum class HomeTab { Home, AiTalk, Notification, Chart, Profile }
+enum class HomeTab { Home, AiTalk, Leaderboard, Streaks, Profile }
 
 // ─── Bottom Nav Bar ───────────────────────────────────────────────────────────
 
 /**
  * Pill-shaped bottom navigation bar with five icons.
+ *
+ * Tab 1: Home (home.xml)
+ * Tab 2: AiTalk (chatbot.xml)
+ * Tab 3: Leaderboard (chart.xml)
+ * Tab 4: Streaks (streak.xml)
+ * Tab 5: Profile (profile.xml)
  *
  * The active tab is highlighted with [OrangeAccent]; inactive icons are
  * tinted with [MindfulBrown40] to stay consistent with the app-wide palette.
@@ -81,14 +87,14 @@ fun BottomNavBar(
                 onClick  = { onTabSelected(HomeTab.AiTalk) },
             )
             NavItem(
-                iconRes  = R.drawable.notification,
-                selected = selectedTab == HomeTab.Notification,
-                onClick  = { onTabSelected(HomeTab.Notification) },
+                iconRes  = R.drawable.chart,
+                selected = selectedTab == HomeTab.Leaderboard,
+                onClick  = { onTabSelected(HomeTab.Leaderboard) },
             )
             NavItem(
-                iconRes  = R.drawable.chart,
-                selected = selectedTab == HomeTab.Chart,
-                onClick  = { onTabSelected(HomeTab.Chart) },
+                iconRes  = R.drawable.streak,
+                selected = selectedTab == HomeTab.Streaks,
+                onClick  = { onTabSelected(HomeTab.Streaks) },
             )
             NavItem(
                 iconRes  = R.drawable.profile,

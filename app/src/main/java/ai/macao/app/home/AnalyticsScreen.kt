@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.sp
 import ai.macao.app.R
 import ai.macao.app.auth.ClashGroteskFontFamily
 import ai.macao.app.data.network.*
+import ai.macao.app.data.repository.AnalyticsSanitizer
 import ai.macao.app.home.viewmodel.AnalyticsUiState
 import ai.macao.app.home.viewmodel.AnalyticsViewModel
 import ai.macao.app.theme.*
@@ -41,7 +42,7 @@ private val PeachPillBg       = Color(0xFFFCD5CB)
 private val PeachActiveTrack  = Color(0xFFFEEAE5)
 private val FireBrownTint     = Color(0xFF926247)
 private val StreakRingColor   = Color(0xFF8E6349)
-private val InactiveDayCircle = Color(0xFF2C3E50)
+private val InactiveDayCircle = Color(0xFFD4C8C0)
 
 // ─── Font Configuration ──────────────────────────────────────────────────────
 
@@ -68,7 +69,7 @@ fun AnalyticsScreen(
     onBack       : () -> Unit = { onTabSelected(HomeTab.Home) },
 ) {
     LaunchedEffect(selectedTab) {
-        if (selectedTab == HomeTab.Chart) {
+        if (selectedTab == HomeTab.Streaks) {
             viewModel.refresh()
         }
     }
@@ -240,7 +241,7 @@ private fun AnalyticsTopBar(onBack: () -> Unit) {
         Spacer(modifier = Modifier.width(16.dp))
 
         Text(
-            text = "Analytics",
+            text = "Streaks",
             fontFamily = ClashGroteskFontFamily,
             fontWeight = FontWeight.Bold,
             fontSize = 24.sp,
@@ -312,6 +313,8 @@ private fun WeeklyStreakCard(
     streak: StreakInfo,
     modifier: Modifier = Modifier,
 ) {
+    val sanitizedStreak = remember(streak) { AnalyticsSanitizer.sanitizeStreak(streak) }
+
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -327,12 +330,12 @@ private fun WeeklyStreakCard(
     ) {
         Column {
             // Days of the week header + status row
-            val weekDays = streak.weekDays.ifEmpty {
+            val weekDays = sanitizedStreak.weekDays.ifEmpty {
                 listOf(
-                    WeekDayStatus("Mo", isActive = true),
-                    WeekDayStatus("Tu", isActive = true),
-                    WeekDayStatus("We", isActive = true),
-                    WeekDayStatus("Th", isActive = true, isToday = true),
+                    WeekDayStatus("Mo", isActive = false),
+                    WeekDayStatus("Tu", isActive = false),
+                    WeekDayStatus("We", isActive = false),
+                    WeekDayStatus("Th", isActive = false),
                     WeekDayStatus("Fr", isActive = false),
                     WeekDayStatus("Sa", isActive = false),
                     WeekDayStatus("Su", isActive = false),
@@ -363,61 +366,56 @@ private fun WeeklyStreakCard(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Day Status row with connected peach pill for active days
-            Box(modifier = Modifier.fillMaxWidth()) {
-                // Find active contiguous span
-                val activeCount = weekDays.takeWhile { it.isActive }.size.coerceAtLeast(1)
-                
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    weekDays.forEachIndexed { index, day ->
-                        val isInsidePeachTrack = index < activeCount
+            // Day Status row: only days with a completed lesson show fire; others show empty circle
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                weekDays.forEachIndexed { index, day ->
+                    val prevActive = index > 0 && weekDays[index - 1].isActive
+                    val nextActive = index < weekDays.lastIndex && weekDays[index + 1].isActive
+                    val pillShape = when {
+                        !day.isActive -> RoundedCornerShape(0.dp)
+                        prevActive && nextActive -> RoundedCornerShape(0.dp)
+                        prevActive -> RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp)
+                        nextActive -> RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp)
+                        else -> RoundedCornerShape(24.dp)
+                    }
 
-                        Box(
-                            modifier = Modifier
-                                .width(40.dp)
-                                .height(46.dp)
-                                .clip(
-                                    when {
-                                        !isInsidePeachTrack -> RoundedCornerShape(0.dp)
-                                        index == 0 && activeCount == 1 -> RoundedCornerShape(24.dp)
-                                        index == 0 -> RoundedCornerShape(topStart = 24.dp, bottomStart = 24.dp)
-                                        index == activeCount - 1 -> RoundedCornerShape(topEnd = 24.dp, bottomEnd = 24.dp)
-                                        else -> RoundedCornerShape(0.dp)
-                                    }
-                                )
-                                .background(if (isInsidePeachTrack) PeachActiveTrack else Color.Transparent),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (day.isActive) {
-                                // Active day: Circle with brown outline and fire icon
-                                Box(
-                                    modifier = Modifier
-                                        .size(36.dp)
-                                        .clip(CircleShape)
-                                        .background(Color.White)
-                                        .border(1.5.dp, StreakRingColor, CircleShape),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        painter = painterResource(R.drawable.fire),
-                                        contentDescription = "Active streak",
-                                        tint = FireBrownTint,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                }
-                            } else {
-                                // Inactive / future day: Hollow circle with dark/slate outline
-                                Box(
-                                    modifier = Modifier
-                                        .size(36.dp)
-                                        .clip(CircleShape)
-                                        .border(1.5.dp, InactiveDayCircle, CircleShape)
+                    Box(
+                        modifier = Modifier
+                            .width(40.dp)
+                            .height(46.dp)
+                            .clip(pillShape)
+                            .background(if (day.isActive) PeachActiveTrack else Color.Transparent),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (day.isActive) {
+                            // Active day: Circle with brown outline and fire icon
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.White)
+                                    .border(1.5.dp, StreakRingColor, CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.fire),
+                                    contentDescription = "Active streak",
+                                    tint = FireBrownTint,
+                                    modifier = Modifier.size(16.dp)
                                 )
                             }
+                        } else {
+                            // Inactive / future day: Hollow circle with dark/slate outline
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .border(1.5.dp, InactiveDayCircle, CircleShape)
+                            )
                         }
                     }
                 }
@@ -425,46 +423,59 @@ private fun WeeklyStreakCard(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Bottom row: Fire icon + "12 days" on left, milestone badges on right
+            // Bottom row: Fire icon + "X days" on left (or "No streak"), milestone badges on right
+            val hasStreak = sanitizedStreak.currentStreak > 0
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Left: Fire + count
+                // Left: Fire + count or "No streak"
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        painter = painterResource(R.drawable.fire),
-                        contentDescription = "Current streak",
-                        tint = FireBrownTint,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = "${streak.currentStreak} days",
-                        fontFamily = AnalyticsInterFont,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp,
-                        color = MindfulBrown
-                    )
+                    if (hasStreak) {
+                        Icon(
+                            painter = painterResource(R.drawable.fire),
+                            contentDescription = "Current streak",
+                            tint = FireBrownTint,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = if (sanitizedStreak.currentStreak == 1) "1 day" else "${sanitizedStreak.currentStreak} days",
+                            fontFamily = AnalyticsInterFont,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp,
+                            color = MindfulBrown
+                        )
+                    } else {
+                        Text(
+                            text = "No streak",
+                            fontFamily = AnalyticsInterFont,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 14.sp,
+                            color = MindfulBrown60
+                        )
+                    }
                 }
 
-                // Right: Milestone / Streak Freeze badges
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    repeat(streak.streakFreezeCount.coerceAtLeast(2)) {
-                        Box(
-                            modifier = Modifier
-                                .size(28.dp)
-                                .clip(CircleShape)
-                                .background(Color(0xFFF7ECE4)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                painter = painterResource(R.drawable.fire),
-                                contentDescription = "Freeze Badge",
-                                tint = FireBrownTint,
-                                modifier = Modifier.size(14.dp)
-                            )
+                // Right: Milestone / Streak Freeze badges (only shown when user has active streak)
+                if (hasStreak && sanitizedStreak.streakFreezeCount > 0) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        repeat(sanitizedStreak.streakFreezeCount) {
+                            Box(
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFFF7ECE4)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    painter = painterResource(R.drawable.fire),
+                                    contentDescription = "Freeze Badge",
+                                    tint = FireBrownTint,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -605,6 +616,8 @@ private fun DailyStreakCard(
     streak: StreakInfo,
     modifier: Modifier = Modifier,
 ) {
+    val sanitizedStreak = remember(streak) { AnalyticsSanitizer.sanitizeStreak(streak) }
+
     Box(
         modifier = modifier
             .shadow(
@@ -643,9 +656,9 @@ private fun DailyStreakCard(
 
                 Spacer(modifier = Modifier.height(6.dp))
 
-                // Big ratio metric: 31/365
+                // Big ratio metric: e.g. 2/365
                 Text(
-                    text = "${streak.yearlyActiveDays}/${streak.yearTotalDays}",
+                    text = "${sanitizedStreak.yearlyActiveDays}/${sanitizedStreak.yearTotalDays}",
                     fontFamily = ClashGroteskFontFamily,
                     fontWeight = FontWeight.Bold,
                     fontSize = 24.sp,
@@ -654,14 +667,8 @@ private fun DailyStreakCard(
             }
 
             // 5x7 Activity Dot Matrix
-            val heatmap = streak.heatmap.ifEmpty {
-                listOf(
-                    listOf(0, 1, 2, 2, 1, 0, 0),
-                    listOf(1, 2, 3, 2, 1, 1, 0),
-                    listOf(2, 2, 2, 3, 1, 0, 0),
-                    listOf(1, 1, 2, 2, 2, 1, 0),
-                    listOf(2, 3, 3, 2, 1, 0, 0)
-                )
+            val heatmap = sanitizedStreak.heatmap.ifEmpty {
+                List(5) { List(7) { 0 } }
             }
 
             Column(
@@ -738,16 +745,11 @@ private fun ProgressCard(
                 )
             }
 
-            // 6 Vertical Rounded Bars in pure white
+            // 6 Vertical Rounded Bars in pure white reflecting week activity
             val bars = progress.weeklyBars.ifEmpty {
-                listOf(
-                    WeeklyBarItem("Mo", 0.45f),
-                    WeeklyBarItem("Tu", 0.90f),
-                    WeeklyBarItem("We", 0.35f),
-                    WeeklyBarItem("Th", 0.88f),
-                    WeeklyBarItem("Fr", 0.50f),
-                    WeeklyBarItem("Sa", 0.70f),
-                )
+                listOf("Mo", "Tu", "We", "Th", "Fr", "Sa").map {
+                    WeeklyBarItem(it, 0.08f)
+                }
             }
 
             Row(

@@ -31,7 +31,9 @@ sealed interface LessonUiState {
         val xpEarned: Int,
         val accuracy: Double,
         val isSaving: Boolean = false,
-        val error: String? = null
+        val error: String? = null,
+        val languageCode: String = "",
+        val isSituationMission: Boolean = false
     ) : LessonUiState
     data class Error(val message: String) : LessonUiState
 }
@@ -49,12 +51,16 @@ class LearningViewModel(
     private var activeLanguageCode: String = "ja"
     private var activeLevelId: String = ""
     private var activeLessonId: String = ""
+    private var lessonMistakes: Int = 0
 
     private val _missionDataState = MutableStateFlow<ai.macao.app.home.data.MissionData?>(null)
     val missionDataState: StateFlow<ai.macao.app.home.data.MissionData?> = _missionDataState.asStateFlow()
 
+    private val _completedMissions = MutableStateFlow<Set<String>>(emptySet())
+    val completedMissions: StateFlow<Set<String>> = _completedMissions.asStateFlow()
+
     /**
-     * Loads the levels list for the specified language.
+     * Loads the levels list for the specified language and synchronizes completed missions.
      */
     fun loadLevels(languageCode: String) {
         activeLanguageCode = languageCode
@@ -68,6 +74,13 @@ class LearningViewModel(
                     _levelsState.value = LevelsUiState.Error(err.localizedMessage ?: "Failed to load levels.")
                 }
         }
+
+        viewModelScope.launch {
+            repository.getUserCompletedMissions(languageCode)
+                .onSuccess { res ->
+                    _completedMissions.value = res.completedMissions.map { it.missionId }.toSet()
+                }
+        }
     }
 
     /**
@@ -77,8 +90,11 @@ class LearningViewModel(
         activeLanguageCode = languageCode
         activeLevelId = levelId
         activeLessonId = lessonId
+        lessonMistakes = 0
 
-        if (lessonId == "mission_airport_01" || levelId == "level_1_situation" || lessonId.contains("airport")) {
+        if (lessonId == "mission_airport_01" || levelId == "level_1_situation" || lessonId.contains("airport") ||
+            lessonId == "mission_hotel_02" || levelId == "level_2_situation" || lessonId.contains("hotel") ||
+            lessonId == "mission_pharmacy_03" || levelId == "level_3_situation" || lessonId.contains("pharmacy")) {
             viewModelScope.launch {
                 _lessonState.value = LessonUiState.Loading
                 repository.getSituationMissionById(lessonId, languageCode)
@@ -98,7 +114,7 @@ class LearningViewModel(
                         _lessonState.value = LessonUiState.Content(lesson = dummyLesson)
                     }
                     .onFailure {
-                        val fallback = ai.macao.app.home.data.MissionRepository.getAirportMission(languageCode)
+                        val fallback = ai.macao.app.home.data.MissionRepository.getMissionById(lessonId, languageCode)
                         _missionDataState.value = fallback
                         val dummyLesson = LessonContentResponse(
                             id = fallback.id,
@@ -133,18 +149,14 @@ class LearningViewModel(
      * Completes a situation-based mission and transitions to completion state.
      */
     fun completeSituationMission(xpEarned: Int, accuracy: Double) {
-        viewModelScope.launch {
-            repository.completeSituationMission(
-                missionId = activeLessonId.ifEmpty { "mission_airport_01" },
-                languageCode = activeLanguageCode,
-                score = 100,
-                accuracy = accuracy,
-                timeSpentSeconds = 120
-            )
-        }
+        val currentMissionId = activeLessonId.ifEmpty { "mission_airport_01" }
+        _completedMissions.value = _completedMissions.value + currentMissionId
+
         _lessonState.value = LessonUiState.Completed(
             xpEarned = xpEarned,
-            accuracy = accuracy
+            accuracy = accuracy,
+            languageCode = activeLanguageCode,
+            isSituationMission = true
         )
     }
 
@@ -173,6 +185,13 @@ class LearningViewModel(
     }
 
     /**
+     * Records a mistake made during practice cards.
+     */
+    fun recordLessonMistake() {
+        lessonMistakes++
+    }
+
+    /**
      * Advances to the next card, or triggers lesson completion if on the last card.
      */
     fun advanceOrComplete() {
@@ -187,11 +206,14 @@ class LearningViewModel(
                 practiceState = SpeechPracticeState.IDLE
             )
         } else {
-            // Lesson completed! Accrued XP is 10 XP per vocabulary item.
-            val xp = items.size * 10
+            // Lesson completed: 90 XP for flawless completion (0 mistakes), strictly less than 90 if mistakes made
+            val accuracy = if (lessonMistakes == 0) 100.0 else (100.0 - lessonMistakes * 10.0).coerceIn(50.0, 85.0)
+            val xp = if (lessonMistakes == 0) 90 else (90 - lessonMistakes * 10).coerceIn(30, 80)
             _lessonState.value = LessonUiState.Completed(
                 xpEarned = xp,
-                accuracy = 100.0
+                accuracy = accuracy,
+                languageCode = currentState.lesson.languageCode.ifEmpty { activeLanguageCode },
+                isSituationMission = false
             )
         }
     }
@@ -207,22 +229,33 @@ class LearningViewModel(
 
         viewModelScope.launch {
             try {
-                // 1. Save lesson progress
-                repository.saveProgress(
-                    languageCode = activeLanguageCode,
-                    levelId = activeLevelId,
-                    lessonId = activeLessonId,
-                    score = 100, // 100% pronunciation success
-                    accuracy = completedState.accuracy,
-                    completed = true,
-                    timeSpentSeconds = 60 // Simulated time spent
-                ).getOrThrow()
+                if (completedState.isSituationMission) {
+                    val currentMissionId = activeLessonId.ifEmpty { "mission_airport_01" }
+                    repository.completeSituationMission(
+                        missionId = currentMissionId,
+                        languageCode = activeLanguageCode,
+                        score = completedState.accuracy.toInt(),
+                        accuracy = completedState.accuracy,
+                        timeSpentSeconds = 120
+                    ).getOrThrow()
+                } else {
+                    // 1. Save lesson progress
+                    repository.saveProgress(
+                        languageCode = activeLanguageCode,
+                        levelId = activeLevelId,
+                        lessonId = activeLessonId,
+                        score = completedState.accuracy.toInt(),
+                        accuracy = completedState.accuracy,
+                        completed = true,
+                        timeSpentSeconds = 60
+                    ).getOrThrow()
 
-                // 2. Evaluates unlocks for next level
-                repository.unlockLevel(
-                    languageCode = activeLanguageCode,
-                    levelId = activeLevelId
-                )
+                    // 2. Evaluates unlocks for next level
+                    repository.unlockLevel(
+                        languageCode = activeLanguageCode,
+                        levelId = activeLevelId
+                    )
+                }
 
                 // 3. Reload levels to refresh map
                 loadLevels(activeLanguageCode)

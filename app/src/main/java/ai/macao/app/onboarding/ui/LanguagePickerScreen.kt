@@ -1,5 +1,6 @@
 package ai.macao.app.onboarding.ui
 
+import ai.macao.app.data.LanguageRegistry
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -11,23 +12,24 @@ import androidx.compose.ui.unit.dp
 // ─── Supported language list ─────────────────────────────────────────────────
 
 /**
- * Single source of truth for Supported Languages in MacaoAI.
- *
- * Contains only languages fully backed by lessons, AI services,
- * speech recognition, and TTS engines.
+ * Supported Language representation in onboarding.
+ * Sourced directly from the central [LanguageRegistry].
  */
-data class Language(val code: String, val flag: String, val name: String)
-
-val SupportedLanguages: List<Language> = listOf(
-    Language("en", "🇺🇸", "English"),
-    Language("es", "🇪🇸", "Spanish"),
-    Language("fr", "🇫🇷", "French"),
-    Language("de", "🇩🇪", "German"),
-    Language("ja", "🇯🇵", "Japanese"),
-    Language("it", "🇮🇹", "Italian"),
-    Language("pt", "🇧🇷", "Portuguese"),
-    Language("hi", "🇮🇳", "Hindi"),
+data class Language(
+    val code: String,
+    val flag: String,
+    val name: String,
+    val nativeName: String = ""
 )
+
+val SupportedLanguages: List<Language> = LanguageRegistry.allLanguages.map {
+    Language(
+        code = it.code,
+        flag = it.flag,
+        name = it.name,
+        nativeName = it.nativeName
+    )
+}
 
 // Legacy alias for backwards compatibility
 val AllLanguages: List<Language> = SupportedLanguages
@@ -37,8 +39,8 @@ val AllLanguages: List<Language> = SupportedLanguages
 /**
  * Searchable language picker used for Steps 1 (native) and 2 (learning).
  *
- * - Shows supported languages by default.
- * - Filters in real-time as the user types in the search bar.
+ * - Shows all 20 supported languages from [LanguageRegistry].
+ * - Filters in real-time by English name, Native name, or ISO code as the user types.
  * - Tapping a language calls [onLanguageSelected] and auto-advances.
  * - No "Next" button — selection immediately proceeds to the next step.
  */
@@ -57,7 +59,9 @@ fun LanguagePickerScreen(
     val filteredLanguages = remember(searchQuery, availableLanguages) {
         if (searchQuery.isBlank()) availableLanguages
         else availableLanguages.filter {
-            it.name.contains(searchQuery.trim(), ignoreCase = true)
+            it.name.contains(searchQuery.trim(), ignoreCase = true) ||
+            it.nativeName.contains(searchQuery.trim(), ignoreCase = true) ||
+            it.code.contains(searchQuery.trim(), ignoreCase = true)
         }
     }
 
@@ -93,11 +97,12 @@ fun LanguagePickerScreen(
             contentPadding      = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            items(filteredLanguages, key = { it.name }) { lang ->
+            items(filteredLanguages, key = { it.code }) { lang ->
                 LanguageRow(
                     flag     = lang.flag,
                     name     = lang.name,
-                    selected = lang.name == selectedLanguage,
+                    subtext  = lang.nativeName,
+                    selected = lang.name.equals(selectedLanguage, ignoreCase = true) || lang.code.equals(selectedLanguage, ignoreCase = true),
                     onClick  = { onLanguageSelected(lang.name) },
                 )
             }

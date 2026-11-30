@@ -1,0 +1,10 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+  <!-- Airplane Departure Vector -->
+  <path
+      android:fillColor="#4A3728"
+      android:pathData="M2.5,19h19v2h-19zm19.57,-9.36c-0.21,-0.8 -1.04,-1.28 -1.84,-1.06L14.92,10 8.35,3.78 6.55,4.26l3.96,6.47L6.4,11.83 4.28,10.65l-1.5,0.4 2.59,4.5 1.74,0.46 13.92,-3.72c0.79,-0.22 1.28,-1.04 1.04,-1.93z"/>
+</vector>
